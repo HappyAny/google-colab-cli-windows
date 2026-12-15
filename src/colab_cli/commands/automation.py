@@ -194,10 +194,9 @@ def run_automation(
                 sys.stdout.write("Press Enter after you have granted access... ")
                 sys.stdout.flush()
                 try:
-                    with open("/dev/tty") as tty:
+                    with open("CONIN$" if os.name == "nt" else "/dev/tty") as tty:
                         tty.readline()
-                except (FileNotFoundError, OSError, IOError):
-                    # Windows has no /dev/tty; fall back to stdin.
+                except OSError:
                     try:
                         sys.stdin.readline()
                     except Exception:

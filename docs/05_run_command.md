@@ -1,5 +1,6 @@
 ---
 log:
+2026-12-15: Added support for scripts with a UTF-8 byte order mark before the shebang.
 2026-12-02: `_teardown` now keeps the local session record and logs/prints a retry hint (`colab stop -s <name>`) when `unassign` fails, instead of silently deleting local state and orphaning the VM (discussion #309).
 2026-11-23: Moved CPython `SystemExit` helpers (`_exit_code_from_outputs`, `_make_script_output_hook`) to `commands/execution.py` so `colab exec` and `colab run` share identical exit-code and `stderr` message semantics (including printing non-integer `sys.exit("msg")` messages to `stderr`).
 2026-09-25: Removed keep-alive daemon spawning from session allocation and teardown. `--keep` remains supported and skips unassignment on completion.
@@ -22,6 +23,9 @@ Inspired by the `llm` shebang pattern (https://til.simonwillison.net/llms/llm-sh
 This is the natural ergonomic top-end of `colab-cli`: no boilerplate, no stale sessions, a single file is the unit of work.
 
 ## User Surface
+
+On Windows, use `.\colab.exe run ".\my script.py"` in PowerShell or CMD.
+The CLI removes a UTF-8 byte order mark and the optional shebang before it sends the script to the kernel.
 
 ```
 colab run [OPTIONS] SCRIPT [SCRIPT_ARGS]...

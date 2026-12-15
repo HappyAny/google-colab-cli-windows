@@ -247,10 +247,11 @@ def exec_command(
     s = state.get_session(name)
 
     code_blocks = []
+    is_nb = file and file.lower().endswith(".ipynb")
     if file:
-        if file.endswith(".ipynb"):
+        if is_nb:
             typer.echo(f"[colab] Parsing notebook '{file}'...")
-            with open(file, "r", encoding="utf-8") as f:
+            with open(file, "r", encoding="utf-8-sig") as f:
                 nb = nbformat.read(f, as_version=4)
                 for cell in nb.cells:
                     # nbformat v4.5+ requires 'id' at the top level
@@ -262,13 +263,15 @@ def exec_command(
                             {"code": cell.source, "id": cell.id, "cell": cell}
                         )
         else:
-            with open(file, "r") as f:
+            with open(file, "r", encoding="utf-8-sig") as f:
                 code_blocks.append({"code": f.read(), "id": None})
     else:
         if is_stdin_tty():
             typer.echo("[colab] Error: No input provided. Pipe code or provide a file.")
             raise typer.Exit(1)
-        code_blocks.append({"code": sys.stdin.read(), "id": None})
+        code_blocks.append(
+            {"code": sys.stdin.read().removeprefix("\ufeff"), "id": None}
+        )
 
     if not any(b["code"].strip() for b in code_blocks):
         raise typer.Exit(0)
@@ -305,7 +308,6 @@ def exec_command(
         raise e
 
     try:
-        is_nb = file and file.endswith(".ipynb")
         s.running = f"exec({file or 'stdin'})"
         state.store.add(s)
 
@@ -357,7 +359,7 @@ def exec_command(
         s.running = None
         state.store.add(s)
         runtime.stop()
-        if file and file.endswith(".ipynb"):
+        if is_nb:
             output_file = os.path.splitext(file)[0] + "_output.ipynb"
             typer.echo(f"[colab] Saving notebook with outputs to '{output_file}'...")
             with open(output_file, "w", encoding="utf-8") as f:
@@ -408,7 +410,7 @@ def repl(
         raise e
 
     if not is_stdin_tty():
-        code = sys.stdin.read()
+        code = sys.stdin.read().removeprefix("\ufeff")
         if not code.strip():
             raise typer.Exit(0)
 

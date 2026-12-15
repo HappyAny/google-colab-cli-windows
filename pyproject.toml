@@ -66,6 +66,7 @@ packages = ["src/colab_cli"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "README.md" = "colab_cli/README.md"
+"WINDOWS.md" = "colab_cli/WINDOWS.md"
 "skills/colab-operator/SKILL.md" = "colab_cli/SKILL.md"
 
 [tool.hatch.build.targets.sdist]
@@ -81,7 +82,7 @@ cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true 
 url = "https://pypi.org/simple"
 
 [tool.uv.sources]
-jupyter-kernel-client = { git = "https://github.com/googlecolab/jupyter-kernel-client.git" }
+jupyter-kernel-client = { git = "https://github.com/googlecolab/jupyter-kernel-client.git", marker = "sys_platform != 'win32'" }
 
 [dependency-groups]
 dev = [

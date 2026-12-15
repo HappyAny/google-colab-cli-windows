@@ -41,6 +41,7 @@ SESSION = SessionState(name="s", token="t", url="https://h", endpoint="e")
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("COLAB_CLI_HOME", str(tmp_path / ".config" / "colab-cli"))
     monkeypatch.setattr(logging.getLogger(), "handlers", [])
     levels = {name: logging.getLogger(name).level for name in LOGGER_NAMES}
     yield tmp_path

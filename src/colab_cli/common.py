@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import contextlib
 import logging
 import os
 import re
@@ -29,6 +28,7 @@ from colab_cli.state import (
     SessionState,
     StateStore,
     SettingsStore,
+    config_dir,
     make_private,
     private_opener,
 )
@@ -248,16 +248,18 @@ def setup_logging(log_to_stderr: bool):
     # Its DEBUG output includes stdin replies to the kernel, such as passwords.
     logging.getLogger("jupyter_kernel_client").setLevel(logging.INFO)
 
-    log_dir = os.path.expanduser("~/.config/colab-cli")
-    os.makedirs(log_dir, exist_ok=True)
+    log_dir = config_dir()
     log_path = os.path.join(log_dir, "colab.log")
-    # FileHandler can't set permissions, so create the file owner-only first.
-    with contextlib.suppress(OSError):
+    try:
+        os.makedirs(log_dir, mode=0o700, exist_ok=True)
         open(log_path, "a", opener=private_opener).close()
-    make_private(log_path)
-    file_handler = logging.FileHandler(log_path)
-    file_handler.setFormatter(_RedactingFormatter(log_format))
-    logger.addHandler(file_handler)
+        make_private(log_path)
+        file_handler = logging.FileHandler(log_path, encoding="utf-8")
+    except OSError:
+        logger.addHandler(logging.NullHandler())
+    else:
+        file_handler.setFormatter(_RedactingFormatter(log_format))
+        logger.addHandler(file_handler)
 
     if log_to_stderr:
         stream_handler = logging.StreamHandler(sys.stderr)

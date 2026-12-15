@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import os
+import sys
 from typing import Optional
 
 import click
@@ -68,7 +69,7 @@ def callback(
         Optional[str],
         typer.Option(
             "--config",
-            help="Path to session state file (~/.config/colab-cli/sessions.json)",
+            help="Path to the session file (default: sessions.json in the CLI data directory)",
         ),
     ] = None,
     logtostderr: Annotated[
@@ -174,6 +175,10 @@ usage.register(app)
 
 
 def main():
+    if sys.platform == "win32" and not os.environ.get("PYTHONIOENCODING"):
+        for stream in (sys.stdin, sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure") and not stream.isatty():
+                stream.reconfigure(encoding="utf-8", errors=stream.errors)
     app()
 
 

@@ -557,12 +557,12 @@ def _extract_command_names(help_output: str) -> list[str]:
             continue
         if in_commands:
             stripped = line.strip()
-            if stripped.startswith("╰") or stripped.startswith("`"):
+            if stripped.startswith(("╰", "└", "`")):
                 break
             # Lines look like:  "│ help        Show help for a command. │"
             # Strip the rich box characters.
-            inner = stripped.strip("│").strip()
-            if not inner:
+            inner = stripped.strip("│|")
+            if not inner.strip() or inner.startswith("  "):
                 continue
             tok = inner.split()[0]
             names.append(tok)

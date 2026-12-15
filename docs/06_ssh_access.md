@@ -1,5 +1,6 @@
 ---
 log:
+2026-12-15: Kept the loopback listener active during Windows subprocess startup and isolated the child profile.
 2026-12-05: `colab ssh` now passes `-o ControlMaster=no -o ControlPath=none` so `Host *` multiplexing in `~/.ssh/config` cannot route commands for one session to another session's runtime (discussion #247).
 2026-12-04: `colab ssh` no longer sends an `Origin` header on the `/colab/ssh` upgrade (`suppress_origin=True`); the runtime rejects an upgrade that carries one with HTTP 403.
 2026-11-27: Fixed `colab ssh` under Git for Windows' MSYS `ssh` (`/usr/bin/ssh` in Git Bash): ProxyCommand path arguments now use forward slashes on Windows (bash stripped the backslashes, failing with `D:Projects...python.exe: not found`), and `UserKnownHostsFile` is `/dev/null` when `ssh.exe` is an MSYS/Cygwin build (it wrote the host key to a `./nul` file). Native Windows OpenSSH keeps `nul`. Verified live from Git Bash and PowerShell (OpenSSH_for_Windows 9.5), and `integration/repro_windows_ssh/test.py` passed.
@@ -23,6 +24,9 @@ log:
 ---
 
 # Design: `colab ssh` — SSH-over-WebSocket Runtime Access
+
+The portable Windows launcher starts the bundled `runtime\python.exe`. OpenSSH uses the same interpreter for the proxy subprocess.
+The loopback tests wait for the child process to connect. The subprocess timeout also covers a slow Python startup.
 
 ## Motivation
 Users want a real shell on their Colab runtime and, more importantly, IDE

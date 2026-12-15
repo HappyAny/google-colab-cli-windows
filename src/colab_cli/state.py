@@ -15,6 +15,8 @@
 import contextlib
 import json
 import os
+from pathlib import Path
+import sys
 from datetime import datetime
 from typing import Dict, Optional, Tuple, Iterator, IO
 
@@ -62,16 +64,39 @@ class Settings(BaseModel):
 _OWNER_ONLY_MODE = 0o600
 
 
+def is_portable() -> bool:
+    return (Path(sys.executable).parent / "colab-portable").is_file()
+
+
+def config_dir() -> str:
+    """Keep existing profiles in place. New Windows profiles use LocalAppData."""
+    if override := os.environ.get("COLAB_CLI_HOME"):
+        return os.path.abspath(os.path.expanduser(override))
+    legacy = os.path.expanduser("~/.config/colab-cli")
+    local = os.environ.get("LOCALAPPDATA")
+    if os.name != "nt" or os.path.isdir(legacy):
+        return legacy
+    target = os.path.join(local, "colab-cli") if local else legacy
+    if is_portable() and not os.path.isdir(target):
+        try:
+            os.makedirs(target, mode=0o700, exist_ok=True)
+        except (PermissionError, FileNotFoundError, NotADirectoryError):
+            return str(Path(sys.executable).parent.parent / "data")
+    return target
+
+
 def private_opener(path: str, flags: int) -> int:
     """Opens `path` for `open(opener=...)` and returns its file descriptor.
 
-    New files are created readable only by the owner.
+    POSIX files use mode 0600. Windows files inherit the directory ACL.
     """
     return os.open(path, flags, _OWNER_ONLY_MODE)
 
 
 def make_private(path: str) -> None:
-    """Restricts an existing file to owner-only access, ignoring errors."""
+    """Tighten POSIX permissions. Windows chmod only toggles read-only mode."""
+    if os.name == "nt":
+        return
     with contextlib.suppress(OSError):
         os.chmod(path, _OWNER_ONLY_MODE)
 
@@ -80,6 +105,7 @@ class _LockedFileStore:
     def __init__(self, path: str):
         self.path = path
         self.lock_path = "%s.lock" % self.path
+        self._ensure_dir()
         # ReadWriteLock gives us shared (concurrent) readers and exclusive
         # writers -- the cross-platform equivalent of fcntl LOCK_SH/LOCK_EX.
         # is_singleton=False keeps each store's lock independent: with the
@@ -88,11 +114,10 @@ class _LockedFileStore:
         # guard then raises RuntimeError when two threads contend for the write
         # lock. We want them to actually serialize via the underlying file lock.
         self._rwlock = filelock.ReadWriteLock(self.lock_path, is_singleton=False)
-        self._ensure_dir()
         make_private(self.path)
 
     def _ensure_dir(self):
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        os.makedirs(os.path.dirname(self.path) or ".", mode=0o700, exist_ok=True)
 
     def _write_data(self, f: IO, data: str):
         f.seek(0)
@@ -107,20 +132,20 @@ class _LockedFileStore:
             yield None
             return
         with self._rwlock.read_lock():
-            with open(self.path, "r") as f:
+            with open(self.path, "r", encoding="utf-8-sig") as f:
                 yield f
 
     @contextlib.contextmanager
     def _lock_exclusive(self) -> Iterator[IO]:
         with self._rwlock.write_lock():
-            with open(self.path, "a+", opener=private_opener) as f:
+            with open(self.path, "a+", encoding="utf-8", opener=private_opener) as f:
                 yield f
 
 
 class SettingsStore(_LockedFileStore):
     def __init__(self, path: Optional[str] = None):
         if not path:
-            path = os.path.expanduser("~/.config/colab-cli/settings.json")
+            path = os.path.join(config_dir(), "settings.json")
         super().__init__(path)
 
     def load(self) -> Settings:
@@ -144,13 +169,13 @@ class SettingsStore(_LockedFileStore):
 class StateStore(_LockedFileStore):
     def __init__(self, path: Optional[str] = None):
         if not path:
-            path = os.path.expanduser("~/.config/colab-cli/sessions.json")
+            path = os.path.join(config_dir(), "sessions.json")
         super().__init__(path)
 
     def _load_raw(self, f) -> Dict[str, SessionState]:
         try:
             f.seek(0)
-            content = f.read()
+            content = f.read().removeprefix("\ufeff")
             if not content or content.isspace():
                 return {}
             data = json.loads(content)

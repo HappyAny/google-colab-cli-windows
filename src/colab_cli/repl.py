@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import datetime
+import sys
 from typing import Any, List, Optional
 
 from prompt_toolkit import PromptSession
@@ -53,13 +54,15 @@ class ColabREPL:
         def _(event):
             event.current_buffer.insert_text("\n")
 
-        self.session = PromptSession(
-            history=InMemoryHistory(),
-            lexer=PygmentsLexer(PythonLexer),
-            include_default_pygments_style=False,
-            key_bindings=self.kb,
-            multiline=True,
-        )
+        self.session = None
+        if sys.platform != "win32" or (sys.stdout and sys.stdout.isatty()):
+            self.session = PromptSession(
+                history=InMemoryHistory(),
+                lexer=PygmentsLexer(PythonLexer),
+                include_default_pygments_style=False,
+                key_bindings=self.kb,
+                multiline=True,
+            )
         self.style = Style.from_dict(
             {
                 "prompt": "bold blue",
@@ -143,10 +146,10 @@ class ColabREPL:
 
         while True:
             try:
-                result = self.session.prompt(
-                    ">>> ",
-                    style=self.style,
-                )
+                if self.session is None:
+                    result = input(">>> ")
+                else:
+                    result = self.session.prompt(">>> ", style=self.style)
 
                 if result is None:
                     continue

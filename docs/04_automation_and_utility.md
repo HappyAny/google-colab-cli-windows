@@ -1,5 +1,6 @@
 ---
 log:
+2026-12-15: Added Windows console input for Drive consent, portable build notices, safe history filenames and support for UTF-8 OAuth configuration files.
 2026-11-30: `_run_with_timeout` in `auth.py` now sets a `cancel_event` on timeout so keyring worker threads that unblock from `_check_linux_keyring_locked` after timing out skip stale lock warnings and abort before calling `get_password`/`set_password`/`delete_password`. Unit tests now enforce `keyring.backends.null.Keyring` (and `PYTHON_KEYRING_BACKEND`) for the entire pytest process via `pytest_configure` in `tests/conftest.py` instead of restoring the host OS keyring between tests, and timeout tests in `tests/test_auth.py` join spawned daemon threads before fixture teardown.
 2026-11-23: Added standalone version-gated update notices fetched from a movable GitHub tag (`notices_url`, defaulting to `https://raw.githubusercontent.com/googlecolab/google-colab-cli/refs/tags/notices/notices.json`) and cached as `update_notices` in `Settings`. Matching PEP 440 `affects` rules display via `announce_notices` independently of whether PyPI reports a newer version, HTTP 404 silently clears retracted notices without warning, transient errors preserve cached notices, and ANSI/control sequences are stripped.
 2026-11-19: Added `colab logout` to clear stored OAuth2 credentials across all chained OS keyring backends (disambiguating missing entries from real keychain/KWallet failures and warning on `NoKeyringError`) and legacy `~/.config/colab-cli/token.json` without revoking Google Cloud SDK's shared OAuth client grant. Under `--auth=adc`, prints `gcloud auth application-default revoke`. Also invalidates cached runtime proxy tokens in `sessions.json` (warning if local sessions remain), resets cached API capability flags in `settings.json`, and suppresses the daily auto-update banner.
@@ -131,6 +132,8 @@ How each provider supplies the scopes:
 
 ### 3. Drive Mounting (`colab drivemount`)
 
+The Drive confirmation prompt reads `CONIN$` on Windows and `/dev/tty` on POSIX. Without a console, it tries standard input.
+
 -   **Action**: Execute `drive.mount()` and transparently proxy Colab's
     proprietary credential propagation flow.
 -   **Code**: `python from google.colab import drive
@@ -166,8 +169,9 @@ How each provider supplies the scopes:
 -   **Action**: Capture the session's command history and outputs.
 -   **Storage**: Maintain a local JSON-L file of all major operations,
     executions, and stdin interactions in
-    `~/.config/colab-cli/history/<session_name>.jsonl`, readable only by the
-    owner (mode 0600).
+    `history/<session_name>.jsonl` in the [CLI data directory](01_session_management.md#state-persistence--file-locking).
+    The CLI encodes device names and reserved characters as hexadecimal filenames.
+    POSIX files use mode 0600. Windows files inherit directory permissions.
 -   **Viewing**: `colab log list` and `colab log show <session>`.
 -   **Conversion (Planned)**: Future expansion to convert history logs to
     `.ipynb` or `.html`.
@@ -228,7 +232,8 @@ How each provider supplies the scopes:
         ANSI escape codes and control characters are stripped, messages are
         truncated to 500 characters, and at most 3 deduplicated notices are
         printed.
-    -   Persists the following fields in `~/.config/colab-cli/settings.json`:
+    -   The portable build checks upstream versions. It rejects `update --install` to preserve the bundled runtime and local changes.
+    -   The CLI stores the following fields in `settings.json` in the CLI data directory.
         -   `update_url`: PyPI JSON source configuration.
         -   `notices_url`: standalone notices JSON source configuration.
         -   `last_check`: timestamp of the last fetch (drives the daily

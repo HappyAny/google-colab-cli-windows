@@ -29,6 +29,18 @@ def pytest_configure():
     keyring.set_keyring(keyring.backends.null.Keyring())
 
 
+@pytest.fixture(scope="session", autouse=True)
+def isolated_profile(tmp_path_factory):
+    """Keep CLI logs and update checks out of the host profile."""
+    folder = tmp_path_factory.mktemp("colab-profile")
+    (folder / "settings.json").write_text(
+        '{"enable_update_check":false}', encoding="utf-8"
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("COLAB_CLI_HOME", str(folder))
+        yield
+
+
 @pytest.fixture(autouse=True)
 def block_real_browser(monkeypatch):
     """Never launch the host browser during unit tests.

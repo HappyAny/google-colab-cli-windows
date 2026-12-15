@@ -323,6 +323,9 @@ def update_command(
     ] = False,
 ):
     """Check for latest version and print if an update is available"""
+    if install and auto_update.is_portable():
+        typer.echo(auto_update.PORTABLE_UPDATE, err=True)
+        raise typer.Exit(code=1)
     latest = auto_update.check_for_updates(quiet=False)
     if not install:
         return

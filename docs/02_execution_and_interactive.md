@@ -1,5 +1,6 @@
 ---
 log:
+2026-12-15: Added UTF-8 input with an optional byte order mark and a Windows prompt for redirected output.
 2026-11-27: Fixed `colab exec` exiting 1 after `sys.exit()` / `sys.exit(None)` / `sys.exit(0)`. A leftover `any(output_type == "error")` check after `_exit_code_from_outputs` re-flagged the `SystemExit` error output as a failure, overriding the CPython mapping; `_exit_code_from_outputs` already returns 1 for every non-`SystemExit` error, so the check was removed. `test_cli_exec_systemexit_zero_exits_zero_silently` now passes.
 
 2026-11-23: Shared `colab run`'s CPython `SystemExit` handling (`_exit_code_from_outputs`, `_make_script_output_hook`) with `colab exec` and muted IPython's `"To exit: use ..."` warning during `exec` setup. Because a persistent IPython kernel catches `SystemExit` and emits it as `output_type == "error"` to avoid killing the kernel process, treating every kernel error output as exit 1 wrongly failed scripts that call `sys.exit(0)` (e.g. `argparse --help`, `unittest.main()`) and collapsed `sys.exit(N)` codes into 1.
@@ -30,12 +31,13 @@ Execution involves sending Python code (or shell commands) to the Jupyter kernel
     - `execute_request`: Send code string.
     - `execute_reply`: Get status.
     - `iopub.stream`: Capture `stdout` and `stderr`.
-- **Interactive Mode**: Standard Python `cmd.Cmd` or `code.InteractiveConsole` for local input/output.
+- The interactive prompt uses `prompt_toolkit`. When Windows redirects output, the CLI uses a basic line prompt without console screen operations.
 - **Piping Support**: Detect `sys.stdin.isatty()`. If not a TTY, read all input and send as a single execution request.
 
 ### 2. Execution (`colab exec`)
 - **File Handling**:
-    - If file path is local: Read content, send as code.
+    - Read local files and piped input as UTF-8. Remove a leading byte order mark before execution.
+    - Recognize `.ipynb` extensions regardless of letter case. Save results next to the input notebook.
     - If file path is remote: Execute `!python <path>`.
 - **Multi-Modal Output**: Handle `display_data` messages (e.g., `image/png`, `text/html`). For the CLI, we'll save images to temporary files and print their paths, or if the terminal supports it (e.g., iTerm2), inline them.
 - **Timeout Configuration**: Exposes a `--timeout` flag (default 30s): the longest silence allowed before execution fails. Raise it so long-running silent tasks (like model compilation or data downloading) are not prematurely killed; `0` means no limit.

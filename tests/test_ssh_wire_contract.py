@@ -142,11 +142,14 @@ class LoopbackWSServer:
         return self
 
     def _serve(self) -> None:
-        self._sock.settimeout(10)
+        # The CLI subprocess has 60 seconds, including Python startup.
+        # Keep listening until it connects or the fixture closes the socket.
         try:
             conn, _ = self._sock.accept()
         except OSError:
             return
+        finally:
+            self._sock.close()
         with conn:
             conn.settimeout(10)
             data = b""
@@ -448,7 +451,12 @@ def _isolated_env(tmp_path, port: int) -> Dict[str, str]:
     (config / "settings.json").write_text(json.dumps({"enable_update_check": False}))
     (home / ".ssh").mkdir()
     (home / ".ssh" / "id_ed25519.pub").write_text(PUBKEY + "\n")
-    return {**os.environ, "HOME": str(home), "USERPROFILE": str(home)}
+    return {
+        **os.environ,
+        "HOME": str(home),
+        "USERPROFILE": str(home),
+        "COLAB_CLI_HOME": str(config),
+    }
 
 
 def _run_cli(argv: List[str], env: Dict[str, str]):

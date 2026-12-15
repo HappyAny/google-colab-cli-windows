@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 from unittest.mock import MagicMock, mock_open, patch
 import pytest
 from typer.testing import CliRunner
@@ -285,9 +286,10 @@ def test_drivefs_hook_replies_after_successful_propagation(
     wsclient = MagicMock()
     wsclient.session.msg.return_value = {}
 
-    with patch("builtins.open", mock_open(read_data="\n")):
+    with patch("builtins.open", mock_open(read_data="\n")) as terminal:
         hook(_drive_request(), wsclient)
 
+    terminal.assert_called_once_with("CONIN$" if os.name == "nt" else "/dev/tty")
     out = capsys.readouterr().out
     assert "Credentials propagated" in out
     wsclient.stdin_channel.send.assert_called_once()

@@ -39,15 +39,16 @@ from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
 from colab_cli.common import state
-from colab_cli.state import Settings, UpdateNotice
+from colab_cli.state import Settings, UpdateNotice, is_portable
 
 PYPI_PACKAGE_NAME = "google-colab-cli"
 MAX_NOTICES = 3
 MAX_NOTICE_LENGTH = 500
 _DISABLE_HINT = (
     '[colab] To silence this check, set "enable_update_check": false in '
-    "~/.config/colab-cli/settings.json"
+    "the CLI data directory's settings.json"
 )
+PORTABLE_UPDATE = "[colab] To update this portable build, extract a new Windows bundle into a separate folder."
 _ANSI_ESCAPE_RE = re.compile(
     r"\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))"
 )
@@ -247,9 +248,16 @@ def announce_upgrade(
     typer.echo(
         f"\n[colab] A new version of Colab CLI is available: {latest} (current: {current})"
     )
-    if is_self_install_supported() and ("pip" in install_cmd or "uv" in install_cmd):
-        typer.echo("[colab] You can run 'colab update --install' to upgrade in place.")
-    typer.echo(f"[colab] Run '{install_cmd}' to update.")
+    if is_portable():
+        typer.echo(PORTABLE_UPDATE)
+    else:
+        if is_self_install_supported() and (
+            "pip" in install_cmd or "uv" in install_cmd
+        ):
+            typer.echo(
+                "[colab] You can run 'colab update --install' to upgrade in place."
+            )
+        typer.echo(f"[colab] Run '{install_cmd}' to update.")
     if show_disable_hint:
         typer.echo(_DISABLE_HINT)
     typer.echo("")

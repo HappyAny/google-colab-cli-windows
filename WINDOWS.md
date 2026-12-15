@@ -1,0 +1,63 @@
+# Colab CLI Windows x64 便携版
+
+这是基于 [Google 官方源码](https://github.com/googlecolab/google-colab-cli/tree/c8e05b6) 的社区移植版，保留 Apache 2.0 许可证。命令行程序在 Windows 本机运行，脚本默认在远端 Colab 环境运行。使用便携包无需安装 Python、Git 或 WSL。
+
+## 第一次使用
+
+将 ZIP 完整解压到自己的文件夹，在该目录打开 PowerShell 或 CMD，依次执行下列命令。
+
+~~~powershell
+.\colab.exe --help
+.\colab.exe version
+.\colab.exe sessions
+~~~
+
+首次登录时，打开终端显示的 Google 授权网址。在浏览器确认账号和权限后，只把授权码粘贴回本机终端。不要把授权码发给别人。正常情况下，凭据保存在 Windows 凭据管理器。退出登录用 `.\colab.exe logout`。`colab auth` 用于云端虚拟机内的 Google Cloud 授权。
+
+## 执行 Python 和笔记本
+
+`sessions` 只查询会话。下列命令会申请云端 CPU 资源，可能占用配额。请选用没有被其他会话使用的名称。
+
+~~~powershell
+.\colab.exe new -s win-demo
+if ($LASTEXITCODE -ne 0) { throw '会话创建失败' }
+try {
+    'print(6 * 7)' | .\colab.exe exec -s win-demo
+    .\colab.exe exec -s win-demo -f '.\实验 1.ipynb'
+} finally {
+    .\colab.exe stop -s win-demo
+}
+.\colab.exe sessions
+~~~
+
+把示例中的文件名换成本地文件。笔记本输出保存在同目录的 `实验 1_output.ipynb`。单个脚本可用 `.\colab.exe run '.\训练.py'`，默认在运行结束后尝试释放会话。中断后请用 `sessions` 核对，用 `stop -s 名称` 释放自己创建的会话。上传和下载的远端路径使用正斜杠，例如 `content/input.csv`。
+
+## Windows 注意事项
+
+- 保留 `colab.exe` 旁的 `runtime` 目录。需要 SSH 时请确保系统可调用 OpenSSH 客户端及 `ssh-keygen`。
+- 脚本和笔记本请保存为 UTF-8，可以带 BOM。中文管道推荐 PowerShell 7。Windows PowerShell 5.1 可先执行 `$OutputEncoding = [System.Text.UTF8Encoding]::new($false)`，也可用 `-f` 传文件。
+- 新配置默认使用 `%LOCALAPPDATA%\colab-cli`，已有 `%USERPROFILE%\.config\colab-cli` 目录会继续使用。设置 `COLAB_CLI_HOME` 可以指定专用目录。`--config` 只改会话文件位置。
+- 如果无法创建默认目录，便携版会尝试在程序旁创建 `data`。会话文件和历史中可能包含临时凭据、代码和输出。请使用个人可写目录，勿分享运行后的整个文件夹。备份时请保护这些文件。
+- 更新便携版请解压新包并保留旧目录直到确认会话已经释放。内置 `update --install` 不支持便携版。程序没有修改系统 PATH。
+
+## 从源码构建
+
+在 Windows x64 上，从仓库根目录运行以下命令。首次构建需要安装 uv 并联网。构建脚本会下载独立的 CPython，按 `uv.lock` 安装运行依赖，再从带空格的中文路径解压并测试。
+
+~~~powershell
+uv sync --locked
+uv run pytest tests -q
+uv run python tools/build_windows.py
+~~~
+
+`dist` 目录包含 ZIP、Python wheel 和 `SHA256SUMS.txt`。可用 `Get-FileHash .\dist\colab-windows-x64.zip -Algorithm SHA256` 核对 ZIP。仅安装 wheel 需要另备 Python 3.12 或以上版本及运行依赖。
+
+## 本地验证
+
+用下面的命令在本机临时启动独立的 Jupyter Server 和 IPython 内核。该验证仅使用回环地址，不申请 Google 运行时。将路径换成解压后的程序路径。
+
+~~~powershell
+uv run --no-project --python 3.12 --with jupyter-server==2.21.2 --with ipykernel==7.4.0 python integration/windows_native/test_local.py .\dist\colab-windows-x64\colab.exe
+~~~
+
+此测试将 `/content` 映射到临时目录，并模拟 Colab 的代理令牌参数。真实 Google 登录、云端资源分配、Drive 授权和远端 SSH 需要账号及相应权限。

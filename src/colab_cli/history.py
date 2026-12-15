@@ -15,20 +15,55 @@
 import datetime
 import json
 import os
+import re
 from typing import Any, Dict, List
 
-from colab_cli.state import make_private, private_opener
+from colab_cli.state import config_dir, make_private, private_opener
+
+
+_DEVICE = re.compile(
+    r"(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³]) *(\.|$)", re.I
+)
+_ENCODED = "~colab~"
+
+
+def _history_stem(name: str) -> str:
+    """Keep a session name in one file, including Windows device names."""
+    if os.name != "nt":
+        return name
+    if (
+        name.lower().startswith(_ENCODED)
+        or re.search(r'[\\/:*?"<>|\x00-\x1f]', name)
+        or _DEVICE.match(name)
+    ):
+        return _ENCODED + name.encode("utf-8").hex()
+    return name
+
+
+def _history_name(stem: str) -> str:
+    if os.name == "nt" and stem.startswith(_ENCODED):
+        try:
+            name = bytes.fromhex(stem[len(_ENCODED) :]).decode("utf-8")
+            if _history_stem(name) == stem:
+                return name
+        except ValueError:
+            pass
+    return stem
 
 
 class HistoryLogger:
-    def __init__(self, log_dir: str = "~/.config/colab-cli/history"):
-        self.log_dir = os.path.expanduser(log_dir)
-        os.makedirs(self.log_dir, exist_ok=True)
+    def __init__(self, log_dir: str | None = None):
+        self.log_dir = (
+            os.path.expanduser(log_dir)
+            if log_dir
+            else os.path.join(config_dir(), "history")
+        )
+        os.makedirs(self.log_dir, mode=0o700, exist_ok=True)
         for session_name in self.list_sessions():
             make_private(self._get_log_path(session_name))
 
     def _get_log_path(self, session_name: str) -> str:
-        return os.path.join(self.log_dir, f"{session_name}.jsonl")
+        return os.path.join(self.log_dir, f"{_history_stem(session_name)}.jsonl")
 
     def log_event(self, session_name: str, event_type: str, data: Dict[str, Any]):
         """
@@ -54,7 +89,11 @@ class HistoryLogger:
     def list_sessions(self) -> List[str]:
         if not os.path.exists(self.log_dir):
             return []
-        return [f[:-6] for f in os.listdir(self.log_dir) if f.endswith(".jsonl")]
+        return [
+            _history_name(f[:-6])
+            for f in os.listdir(self.log_dir)
+            if f.endswith(".jsonl")
+        ]
 
     def get_history(self, session_name: str) -> List[Dict[str, Any]]:
         log_path = self._get_log_path(session_name)

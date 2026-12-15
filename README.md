@@ -7,7 +7,8 @@ Designed to support seamless developer productivity, headless automation, and AI
 [Demo](https://github.com/user-attachments/assets/656226a9-af13-4fdb-8eda-d7de747336a2)
 
 > [!NOTE]
-> **Platform support:** the Colab CLI currently supports **Linux and macOS** only. Windows is not supported at this time.
+> **Windows x64** — This fork includes a native Windows build. See the [Windows guide](WINDOWS.md) for PowerShell examples and build instructions.
+> The [upstream project](https://github.com/googlecolab/google-colab-cli) lists Linux and macOS as supported platforms. The upstream installation commands below install Google's package.
 
 > [!TIP]
 > Looking for in-notebook, interactive agent-assisted coding instead of a terminal workflow? See the [Colab MCP Server](https://github.com/googlecolab/colab-mcp).
