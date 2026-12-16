@@ -9,6 +9,41 @@ import sys
 import tempfile
 
 
+def check_startup(exe: Path, home: Path, env: dict):
+    """Verify that Python uses the bundled library bytecode after relocation."""
+    python = exe.parent / "runtime/python.exe"
+    probe = """
+import os, runpy, sys, zipimport
+library = os.path.join(os.path.dirname(sys.executable), "Lib") + os.sep
+def offline(event, args):
+    if event in ("socket.connect", "socket.getaddrinfo"):
+        raise AssertionError(event)
+    if event == "compile" and str(args[1]).startswith(library) and str(args[1]).endswith(".py"):
+        raise AssertionError("Missing packaged bytecode: " + str(args[1]))
+sys.addaudithook(offline)
+sys.argv.pop(0)
+try:
+    runpy.run_path(sys.argv[0], run_name="__main__")
+finally:
+    assert "jupyter_kernel_client" not in sys.modules
+    if sys.argv[1:] == ["version"]:
+        assert "typer" not in sys.modules
+    else:
+        assert isinstance(sys.modules["typer"].__loader__, zipimport.zipimporter)
+        assert "colab_cli.auto_update" not in sys.modules
+"""
+    for command in ("version", "--help"):
+        result = subprocess.run(
+            [python, "-I", "-B", "-X", "utf8", "-c", probe, exe, command],
+            env=env,
+            cwd=home,
+            capture_output=True,
+            timeout=30,
+        )
+        assert result.returncode == 0, result.stderr.decode(errors="replace")
+    print("OK precompiled startup and version shortcut", flush=True)
+
+
 def verify(exe: Path, base: Path):
     home = base / "中文 用户"
     home.mkdir()
@@ -46,8 +81,18 @@ def verify(exe: Path, base: Path):
         print(f"OK {args[0]} ({response.returncode})", flush=True)
         return output
 
+    check_startup(exe, home, env)
     assert "Commands" in run("--help")
-    assert "Version:" in run("version")
+    version = run("version")
+    assert version == run("--logtostderr", "version")
+    assert (
+        version.strip()
+        == "Version: "
+        + json.loads((exe.parent / "versions.json").read_text(encoding="utf-8"))[
+            "dependencies"
+        ]["google-colab-cli"]
+    )
+    run("version", "--invalid-option", expected=2)
     assert "Colab CLI" in run("readme")
     assert "colab-operator" in run("skill")
     assert "No session history" in run("log")

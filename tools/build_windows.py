@@ -2,6 +2,7 @@
 """Build a Windows x64 ZIP and a wheel with uv. Run from the repository root."""
 
 import hashlib
+from importlib.util import source_from_cache
 import io
 import json
 import os
@@ -18,13 +19,26 @@ BUILD = ROOT / "build"
 DIST = ROOT / "dist"
 PYTHON = "3.12.13"
 NAME = "colab-windows-x64"
+ZIP_MODULES = {
+    "annotated_doc",
+    "filelock",
+    "markdown_it",
+    "mdurl",
+    "packaging",
+    "platformdirs",
+    "pygments",
+    "rich",
+    "shellingham",
+    "typer",
+    "typing_extensions.py",
+}
 
 
 def run(*args, **kwargs):
     subprocess.run(args, check=True, cwd=ROOT, **kwargs)
 
 
-def launcher(base, bundle):
+def launcher(base, bundle, version):
     """Use the relative launcher from the CPython distribution's bundled pip."""
     packages = base / "Lib/site-packages"
     stub = (packages / "pip/_vendor/distlib/t64.exe").read_bytes()
@@ -34,9 +48,55 @@ def launcher(base, bundle):
     shutil.copy2(license_file, bundle / "LICENSE-distlib.txt")
     script = io.BytesIO()
     with zipfile.ZipFile(script, "w") as archive:
-        archive.writestr("__main__.py", "from colab_cli.cli import main\nmain()\n")
+        archive.writestr(
+            "__main__.py",
+            f"""import os
+import sys
+
+if sys.argv[1:] == ["version"] and not any(k.endswith("_COMPLETE") for k in os.environ):
+    print({"Version: " + version!r})
+else:
+    from colab_cli.cli import main
+    main()
+""",
+        )
     shebang = b"#!<launcher_dir>\\runtime\\python.exe -I -B -X utf8\n"
     (bundle / "colab.exe").write_bytes(stub + shebang + script.getvalue())
+
+
+def precompile(target):
+    """Compile the immutable bundle with its own interpreter before ZIP relocation.
+
+    Hash headers survive ZIP timestamp changes. Store common Python modules in
+    one archive to reduce Windows file lookups. Leave native extensions, CLI
+    resources and libraries that read adjacent data on the filesystem.
+    """
+    lib = target / "Lib"
+    run(
+        target / "python.exe",
+        "-I",
+        "-B",
+        "-m",
+        "compileall",
+        "-q",
+        "-s",
+        target,
+        "--invalidation-mode",
+        "unchecked-hash",
+        lib,
+    )
+    with zipfile.ZipFile(target / "startup.zip", "w") as archive:
+        for cache in sorted(lib.rglob("*.pyc")):
+            source = Path(source_from_cache(str(cache)))
+            relative = source.relative_to(lib)
+            if relative.parts[0] == "site-packages":
+                relative = source.relative_to(lib / "site-packages")
+                if relative.parts[0] not in ZIP_MODULES:
+                    continue
+            elif relative.parts[0] in {"lib2to3", "venv", "unittest", "xml"}:
+                continue
+            archive.write(cache, relative.with_suffix(".pyc").as_posix())
+            cache.unlink()
 
 
 def runtime(base, packages, bundle):
@@ -80,10 +140,10 @@ def runtime(base, packages, bundle):
         ),
     )
     (target / "python312._pth").write_text(
-        "Lib\nDLLs\nLib/site-packages\n", encoding="ascii"
+        "startup.zip\nLib\nDLLs\nLib/site-packages\n", encoding="ascii"
     )
     (target / "colab-portable").touch()
-    launcher(base, bundle)
+    precompile(target)
     for name in ("LICENSE", "WINDOWS.md"):
         shutil.copy2(ROOT / name, bundle / name)
     packages_info = subprocess.check_output(
@@ -103,6 +163,7 @@ def runtime(base, packages, bundle):
         "platform": "windows-x86_64",
         "dependencies": json.loads(packages_info),
     }
+    launcher(base, bundle, info["dependencies"]["google-colab-cli"])
     (bundle / "versions.json").write_text(
         json.dumps(info, indent=2) + "\n", encoding="utf-8"
     )

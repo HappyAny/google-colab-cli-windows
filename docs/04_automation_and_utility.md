@@ -1,5 +1,6 @@
 ---
 log:
+2026-12-16: Deferred imports for local commands. Added a direct version query and precompiled Python modules to the Windows bundle.
 2026-12-15: Added Windows console input for Drive consent, portable build notices, safe history filenames and support for UTF-8 OAuth configuration files.
 2026-11-30: `_run_with_timeout` in `auth.py` now sets a `cancel_event` on timeout so keyring worker threads that unblock from `_check_linux_keyring_locked` after timing out skip stale lock warnings and abort before calling `get_password`/`set_password`/`delete_password`. Unit tests now enforce `keyring.backends.null.Keyring` (and `PYTHON_KEYRING_BACKEND`) for the entire pytest process via `pytest_configure` in `tests/conftest.py` instead of restoring the host OS keyring between tests, and timeout tests in `tests/test_auth.py` join spawned daemon threads before fixture teardown.
 2026-11-23: Added standalone version-gated update notices fetched from a movable GitHub tag (`notices_url`, defaulting to `https://raw.githubusercontent.com/googlecolab/google-colab-cli/refs/tags/notices/notices.json`) and cached as `update_notices` in `Settings`. Matching PEP 440 `affects` rules display via `announce_notices` independently of whether PyPI reports a newer version, HTTP 404 silently clears retracted notices without warning, transient errors preserve cached notices, and ANSI/control sequences are stripped.
@@ -195,11 +196,21 @@ The Drive confirmation prompt reads `CONIN$` on Windows and `/dev/tty` on POSIX.
 
 -   **Action**: Show the current version of the Colab CLI.
 -   **Implementation**:
-    -   Attempts to retrieve the version using
-        `importlib.metadata.version("colab")`.
+    -   The Windows launcher reads the version from the installed wheel at
+        build time. It prints that version directly for `colab version`.
+        Extra arguments and shell completion requests use the full parser.
+    -   The regular command uses
+        `importlib.metadata.version("google-colab-cli")`.
     -   If not installed (e.g., running from source), it falls back to the short
         Git commit hash using `git rev-parse --short HEAD`.
     -   Dynamic versioning is supported in the build system via `hatch-vcs`.
+
+The CLI loads authentication, Jupyter, and notebook libraries when a command
+needs them. Typer still renders help from the command definitions. The
+Windows build compiles the library files with the bundled interpreter.
+It puts common Python modules in `runtime/startup.zip` to reduce file lookups.
+The interpreter uses the packaged bytecode without comparing source timestamps.
+Replace the entire bundle when you update it.
 
 ### 8. Auto-Update & Standalone Notices (`colab update`)
 
