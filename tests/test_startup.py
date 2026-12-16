@@ -39,6 +39,7 @@ finally:
         (["--help"], "Commands", 0),
         (["exec", "--help"], "--session", 0),
         (["log"], "No session history", 0),
+        (["account", "list"], "* default", 0),
         (["run", "missing.py"], "missing.py", 2),
     ],
 )

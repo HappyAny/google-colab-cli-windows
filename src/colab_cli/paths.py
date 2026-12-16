@@ -26,7 +26,7 @@ def is_portable() -> bool:
     return (Path(sys.executable).parent / "colab-portable").is_file()
 
 
-def config_dir() -> str:
+def config_root() -> str:
     """Keep existing profiles in place. New Windows profiles use LocalAppData."""
     if override := os.environ.get("COLAB_CLI_HOME"):
         return os.path.abspath(os.path.expanduser(override))
@@ -41,6 +41,15 @@ def config_dir() -> str:
         except (PermissionError, FileNotFoundError, NotADirectoryError):
             return str(Path(sys.executable).parent.parent / "data")
     return target
+
+
+def config_dir() -> str:
+    """The original profile keeps its files in place."""
+    from colab_cli.accounts import current
+
+    base = config_root()
+    key = current().key
+    return os.path.join(base, "accounts", key) if key else base
 
 
 def private_opener(path: str, flags: int) -> int:

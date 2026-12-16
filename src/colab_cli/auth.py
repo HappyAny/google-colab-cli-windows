@@ -32,6 +32,7 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 
+from colab_cli import accounts
 from colab_cli.options import AuthProvider
 
 logger = logging.getLogger(__name__)
@@ -132,14 +133,21 @@ def _check_linux_keyring_locked(
         logger.debug(f"Could not check Linux keyring lock status: {e}")
 
 
+def _keyring_service() -> str:
+    """Keep the original credential target for the default Google account."""
+    key = accounts.current().key
+    return f"{KEYRING_SERVICE_NAME}:account:{key}" if key else KEYRING_SERVICE_NAME
+
+
 def _get_token_from_keyring() -> Optional[str]:
+    service = _keyring_service()
     cancelled = threading.Event()
 
     def get_password() -> Optional[str]:
         _check_linux_keyring_locked(cancelled)
         if cancelled.is_set():
             return None
-        return keyring.get_password(KEYRING_SERVICE_NAME, KEYRING_USERNAME)
+        return keyring.get_password(service, KEYRING_USERNAME)
 
     return _run_with_timeout(
         get_password, timeout=KEYRING_TIMEOUT_SECONDS, cancel_event=cancelled
@@ -147,30 +155,32 @@ def _get_token_from_keyring() -> Optional[str]:
 
 
 def _save_token_to_keyring(token_json: str) -> None:
+    service = _keyring_service()
     cancelled = threading.Event()
 
     def set_password() -> None:
         _check_linux_keyring_locked(cancelled)
         if cancelled.is_set():
             return
-        keyring.set_password(KEYRING_SERVICE_NAME, KEYRING_USERNAME, token_json)
+        keyring.set_password(service, KEYRING_USERNAME, token_json)
 
     _run_with_timeout(
         set_password, timeout=KEYRING_TIMEOUT_SECONDS, cancel_event=cancelled
     )
 
 
-def _is_not_found_delete_error(backend, exc: PasswordDeleteError) -> bool:
+def _is_not_found_delete_error(backend, exc: PasswordDeleteError, service: str) -> bool:
     cause = exc.__cause__
     if cause is not None:
         if type(cause).__name__ == "NotFound":
             return True
         if type(cause).__module__.startswith("keyring.backends.macOS"):
             return False
-    return backend.get_password(KEYRING_SERVICE_NAME, KEYRING_USERNAME) is None
+    return backend.get_password(service, KEYRING_USERNAME) is None
 
 
 def _delete_token_from_keyring() -> bool:
+    service = _keyring_service()
     cancelled = threading.Event()
 
     def delete_password() -> bool:
@@ -188,7 +198,7 @@ def _delete_token_from_keyring() -> bool:
             if isinstance(backend, _NullKeyring):
                 continue
             try:
-                backend.delete_password(KEYRING_SERVICE_NAME, KEYRING_USERNAME)
+                backend.delete_password(service, KEYRING_USERNAME)
                 removed = True
             except NotImplementedError:
                 continue
@@ -202,7 +212,7 @@ def _delete_token_from_keyring() -> bool:
                     no_keyring_warned = True
             except PasswordDeleteError as exc:
                 try:
-                    if not _is_not_found_delete_error(backend, exc):
+                    if not _is_not_found_delete_error(backend, exc, service):
                         errors.append(exc)
                 except Exception as check_exc:
                     errors.append(check_exc)
@@ -265,7 +275,8 @@ def _run_remote_flow(client_config: dict) -> Credentials:
     """
     flow = InstalledAppFlow.from_client_config(client_config, PUBLIC_SCOPES)
     flow.redirect_uri = REMOTE_REDIRECT_URI
-    auth_url, _ = flow.authorization_url(prompt="consent", token_usage="remote")
+    prompt = "select_account consent" if accounts.current().key else "consent"
+    auth_url, _ = flow.authorization_url(prompt=prompt, token_usage="remote")
 
     typer.echo("\nTo authorize colab-cli, visit this URL in any browser:\n", err=True)
     typer.echo("  " + auth_url + "\n", err=True)
@@ -321,7 +332,7 @@ def _get_google_auth_credentials(config_path: str) -> Credentials:
             err=True,
         )
 
-    if not creds and os.path.exists(LEGACY_TOKEN_PATH):
+    if not accounts.current().key and not creds and os.path.exists(LEGACY_TOKEN_PATH):
         try:
             creds = Credentials.from_authorized_user_file(LEGACY_TOKEN_PATH)
             needs_save = True
@@ -362,7 +373,7 @@ def _get_google_auth_credentials(config_path: str) -> Credentials:
 
 def _remove_legacy_token(raise_on_error: bool = False) -> bool:
     """Removes the legacy token file if it exists and reports whether it was removed."""
-    if not os.path.exists(LEGACY_TOKEN_PATH):
+    if accounts.current().key or not os.path.exists(LEGACY_TOKEN_PATH):
         return False
     try:
         os.remove(LEGACY_TOKEN_PATH)

@@ -107,6 +107,23 @@ def verify(exe: Path, base: Path):
     }
     (home / "会话.json").write_text(json.dumps({"测试": session}), encoding="utf-8-sig")
     assert "/tun/m/test-only" in run("--config", "会话.json", "url", "-s", "测试")
+    assert run("account", "current").strip() == "default"
+    run("account", "add", "研究")
+    assert "* 研究" in run("account", "list")
+    key = json.loads((data / "accounts.json").read_bytes())["profiles"]["研究"]
+    second = data / "accounts" / key
+    second.mkdir(parents=True, exist_ok=True)
+    for folder, endpoint in ((data, "original"), (second, "alternate")):
+        (folder / "sessions.json").write_text(
+            json.dumps({"测试": {**session, "endpoint": endpoint}}), encoding="utf-8"
+        )
+    assert "/tun/m/alternate" in run("url", "-s", "测试")
+    assert "/tun/m/original" in run("--account", "default", "url", "-s", "测试")
+    assert run("--account", "default", "account", "current").strip() == "default"
+    assert run("account", "current").strip() == "研究"
+    run("account", "switch", "default")
+    assert run("account", "current").strip() == "default"
+    assert "/tun/m/original" in run("url", "-s", "测试")
     auth = subprocess.run(
         [exe, "sessions"],
         cwd=home,

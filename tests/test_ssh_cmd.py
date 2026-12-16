@@ -178,7 +178,15 @@ def test_ssh_cmd_with_closed_stdio_runs_without_pty(mocker):
 def test_ssh_without_cmd_builds_interactive_argv(mocker, extra):
     call = mocker.patch("subprocess.call", return_value=0)
     assert runner.invoke(app, ["ssh", "-s", "s1", *extra]).exit_code == 0
-    proxy = [sys.executable, "-m", "colab_cli.cli", "ssh", "--proxy-mode"]
+    proxy = [
+        sys.executable,
+        "-m",
+        "colab_cli.cli",
+        "--account",
+        "default",
+        "ssh",
+        "--proxy-mode",
+    ]
     proxy += ["-s", "s1", "--colab-internal-mode", "interactive"]
     opts = (
         f"StrictHostKeyChecking=no -o UserKnownHostsFile={os.devnull} "

@@ -1,5 +1,6 @@
 ---
 log:
+2026-12-16: Added named OAuth accounts, a persistent selection and a per-command override.
 2026-12-16: Deferred imports for local commands. Added a direct version query and precompiled Python modules to the Windows bundle.
 2026-12-15: Added Windows console input for Drive consent, portable build notices, safe history filenames and support for UTF-8 OAuth configuration files.
 2026-11-30: `_run_with_timeout` in `auth.py` now sets a `cancel_event` on timeout so keyring worker threads that unblock from `_check_linux_keyring_locked` after timing out skip stale lock warnings and abort before calling `get_password`/`set_password`/`delete_password`. Unit tests now enforce `keyring.backends.null.Keyring` (and `PYTHON_KEYRING_BACKEND`) for the entire pytest process via `pytest_configure` in `tests/conftest.py` instead of restoring the host OS keyring between tests, and timeout tests in `tests/test_auth.py` join spawned daemon threads before fixture teardown.
@@ -33,6 +34,26 @@ log:
 
 These subcommands are implemented by executing Python code on the Colab VM,
 managing local state, or inspecting the environment.
+
+## Local account selection
+
+`colab account add NAME` creates and selects a local profile. The first cloud
+request asks Google to show its [account chooser](https://developers.google.com/identity/openid-connect/openid-connect#authenticationuriparameters).
+`colab account list` and `colab account current` work offline. These commands
+show aliases. Use `colab whoami` to verify the email address online.
+
+`colab account switch NAME` changes the selection for future commands.
+`--account NAME` selects a profile for one command. The CLI reads the
+selection before it opens logs or initializes the session store. A switch
+does not stop runtimes. A process that already started retains its selection.
+
+The original `default` profile keeps its credential target and data paths.
+Only this profile can migrate or remove a legacy token. Each new profile
+has a random identifier. The CLI uses it for the keyring service name
+and the directory that contains sessions, settings, logs and history.
+The CLI replaces `accounts.json` atomically under a lock. It stores only
+the selected name and the mapping from aliases to identifiers.
+ADC uses the system identity and requires the default profile.
 
 ## Authentication Strategies (CLI Backend)
 

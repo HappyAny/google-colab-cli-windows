@@ -1,5 +1,6 @@
 ---
 log:
+2026-12-16: The SSH proxy process inherits the selected account through an explicit global option. A switch in another terminal cannot redirect an active connection.
 2026-12-15: Kept the loopback listener active during Windows subprocess startup and isolated the child profile.
 2026-12-05: `colab ssh` now passes `-o ControlMaster=no -o ControlPath=none` so `Host *` multiplexing in `~/.ssh/config` cannot route commands for one session to another session's runtime (discussion #247).
 2026-12-04: `colab ssh` no longer sends an `Origin` header on the `/colab/ssh` upgrade (`suppress_origin=True`); the runtime rejects an upgrade that carries one with HTTP 403.

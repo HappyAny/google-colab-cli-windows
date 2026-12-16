@@ -56,6 +56,7 @@ import uuid
 import typer
 from typing_extensions import Annotated
 
+from colab_cli import accounts
 from colab_cli.commands import execution
 from colab_cli.options import AuthProvider, COLAB_CLIENT_AGENT_HEADER
 
@@ -500,6 +501,8 @@ def _proxy_command(session: SessionState, identity: Optional[str], mode: str) ->
         return p.replace("\\", "/") if win else p
 
     argv = [path_arg(sys.executable), "-m", "colab_cli.cli"]
+    if accounts.selected is not None:
+        argv += ["--account", accounts.selected.name]
     if state.auth_provider is not AuthProvider.OAUTH2:
         argv += ["--auth", state.auth_provider.value]
     if state.config_path:

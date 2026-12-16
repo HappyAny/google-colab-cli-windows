@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Optional
 
 import typer
 
+from colab_cli import accounts
 from colab_cli.history import HistoryLogger
 from colab_cli.options import AuthProvider
 from colab_cli.paths import config_dir, make_private, private_opener
@@ -48,6 +49,25 @@ class State:
         self.logtostderr = False
         self.auth_provider = AuthProvider.OAUTH2
         self.use_public_api: Optional[bool] = None
+        self._account_key = accounts.current().key
+        self._directory = None
+        self._reset_caches()
+
+    def select_account(self):
+        """Keep cached clients and stores within one profile."""
+        directory = config_dir()
+        key = accounts.current().key
+        if self._account_key != key or self._directory not in (None, directory):
+            self._reset_caches()
+        self._account_key = key
+        self._directory = directory
+
+    def _path(self, filename: str) -> str:
+        if self._directory is None:
+            self._directory = config_dir()
+        return os.path.join(self._directory, filename)
+
+    def _reset_caches(self):
         self._client = None
         self._store = None
         self._settings_store = None
@@ -59,7 +79,7 @@ class State:
         if self._store is None:
             from colab_cli.state import StateStore
 
-            self._store = StateStore(self.config_path)
+            self._store = StateStore(self.config_path or self._path("sessions.json"))
         return self._store
 
     @property
@@ -67,19 +87,19 @@ class State:
         if self._settings_store is None:
             from colab_cli.state import SettingsStore
 
-            # We don't currently allow overriding settings path via CLI,
-            # but we could if needed. For now, use default.
-            self._settings_store = SettingsStore()
+            self._settings_store = SettingsStore(self._path("settings.json"))
         return self._settings_store
 
     @property
     def history(self):
         if self._history is None:
-            self._history = HistoryLogger()
+            self._history = HistoryLogger(self._path("history"))
         return self._history
 
     @property
     def client(self):
+        if self._account_key != accounts.current().key:
+            raise RuntimeError("This client belongs to a different account.")
         if self._client is None:
             from colab_cli.auth import get_credentials
             from colab_cli.client import Client, Prod
@@ -261,12 +281,21 @@ def setup_logging(log_to_stderr: bool):
         make_private(log_path)
         file_handler = logging.FileHandler(log_path, encoding="utf-8")
     except OSError:
-        logger.addHandler(logging.NullHandler())
+        file_handler = logging.NullHandler()
     else:
         file_handler.setFormatter(_RedactingFormatter(log_format))
-        logger.addHandler(file_handler)
+    handlers = [file_handler]
 
     if log_to_stderr:
         stream_handler = logging.StreamHandler(sys.stderr)
         stream_handler.setFormatter(_RedactingFormatter(log_format))
-        logger.addHandler(stream_handler)
+        handlers.append(stream_handler)
+    for handler in handlers:
+        logger.addHandler(handler)
+
+    def close():
+        for handler in handlers:
+            logger.removeHandler(handler)
+            handler.close()
+
+    return close

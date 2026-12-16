@@ -20,9 +20,11 @@ import typer
 from typer.core import TyperGroup
 from typing_extensions import Annotated
 
+from colab_cli import accounts
 from colab_cli.options import AuthProvider
 from colab_cli.common import state, setup_logging
 from colab_cli.commands import (
+    account,
     session,
     execution,
     files,
@@ -65,6 +67,13 @@ app = typer.Typer(
 @app.callback()
 def callback(
     ctx: typer.Context,
+    account_name: Annotated[
+        Optional[str],
+        typer.Option(
+            "--account",
+            help="Use this account for one command. See 'colab account list'.",
+        ),
+    ] = None,
     client_oauth_config: Annotated[
         str,
         typer.Option(
@@ -104,12 +113,27 @@ def callback(
     """
     Colab CLI global configuration.
     """
+    try:
+        profile = accounts.resolve(account_name)
+        if config:
+            accounts.check_session_file(profile, config)
+        if profile.key and auth == AuthProvider.ADC:
+            raise accounts.AccountError(
+                "Named accounts use OAuth. For ADC, use '--account default --auth adc'."
+            )
+    except (accounts.AccountError, OSError, UnicodeError) as exc:
+        typer.echo(f"[colab] {exc}", err=True)
+        raise typer.Exit(2) from exc
+    ctx.with_resource(accounts.bind(profile))
+    state.select_account()
     state.client_oauth_config = client_oauth_config
     state.config_path = config
     state.logtostderr = logtostderr
     state.auth_provider = auth
     state.use_public_api = public_api
-    setup_logging(logtostderr)
+    if ctx.invoked_subcommand == "account":
+        return
+    ctx.call_on_close(setup_logging(logtostderr))
 
     # Daily fetch + cached banner on every invocation.
     #
@@ -176,6 +200,7 @@ def help_command(
 
 
 # Register subcommands
+app.add_typer(account.app, name="account")
 session.register(app)
 execution.register(app)
 files.register(app)
