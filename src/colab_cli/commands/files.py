@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import click
 import hashlib
 import os
 import tempfile
@@ -166,6 +165,8 @@ def edit(
             pass
 
         hash_before = get_file_hash(local_path)
+
+        import click
 
         click.edit(filename=local_path)
 

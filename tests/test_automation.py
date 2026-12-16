@@ -193,7 +193,7 @@ def _invoke_drivemount_and_get_hook(mock_state, mock_runtime_class, mock_session
     return mock_runtime.colab_request_hook
 
 
-@patch("colab_cli.commands.automation.get_credentials")
+@patch("colab_cli.auth.get_credentials")
 @patch("colab_cli.commands.automation.ColabRuntime")
 @patch("colab_cli.common.state")
 def test_drivefs_hook_reports_400_without_raw_html(
@@ -226,7 +226,7 @@ def test_drivefs_hook_reports_400_without_raw_html(
     )
 
 
-@patch("colab_cli.commands.automation.get_credentials")
+@patch("colab_cli.auth.get_credentials")
 @patch("colab_cli.commands.automation.ColabRuntime")
 @patch("colab_cli.common.state")
 def test_drivefs_hook_does_not_prompt_when_auth_is_not_the_cause(
@@ -249,7 +249,7 @@ def test_drivefs_hook_does_not_prompt_when_auth_is_not_the_cause(
     wsclient.stdin_channel.send.assert_called_once()
 
 
-@patch("colab_cli.commands.automation.get_credentials")
+@patch("colab_cli.auth.get_credentials")
 @patch("colab_cli.commands.automation.ColabRuntime")
 @patch("colab_cli.common.state")
 def test_drivefs_hook_reports_token_request_failure(
@@ -269,7 +269,7 @@ def test_drivefs_hook_reports_token_request_failure(
     wsclient.stdin_channel.send.assert_called_once()
 
 
-@patch("colab_cli.commands.automation.get_credentials")
+@patch("colab_cli.auth.get_credentials")
 @patch("colab_cli.commands.automation.ColabRuntime")
 @patch("colab_cli.common.state")
 def test_drivefs_hook_replies_after_successful_propagation(

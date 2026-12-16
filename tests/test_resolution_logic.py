@@ -89,8 +89,8 @@ def test_state_client_auth_flag_propagation():
     state = State()
     state.auth_provider = AuthProvider.OAUTH2
 
-    with patch("colab_cli.common.get_credentials") as mock_get_creds:
-        with patch("colab_cli.common.Client"):
+    with patch("colab_cli.auth.get_credentials") as mock_get_creds:
+        with patch("colab_cli.client.Client"):
             _ = state.client
             mock_get_creds.assert_called_once()
             args, kwargs = mock_get_creds.call_args
@@ -101,8 +101,8 @@ def test_state_client_auth_provider_default_is_oauth2():
     state = State()
     assert state.auth_provider is AuthProvider.OAUTH2
 
-    with patch("colab_cli.common.get_credentials") as mock_get_creds:
-        with patch("colab_cli.common.Client"):
+    with patch("colab_cli.auth.get_credentials") as mock_get_creds:
+        with patch("colab_cli.client.Client"):
             _ = state.client
             args, kwargs = mock_get_creds.call_args
             assert kwargs["provider"] is AuthProvider.OAUTH2
@@ -112,8 +112,8 @@ def test_state_client_auth_provider_adc():
     state = State()
     state.auth_provider = AuthProvider.ADC
 
-    with patch("colab_cli.common.get_credentials") as mock_get_creds:
-        with patch("colab_cli.common.Client"):
+    with patch("colab_cli.auth.get_credentials") as mock_get_creds:
+        with patch("colab_cli.client.Client"):
             _ = state.client
             args, kwargs = mock_get_creds.call_args
             assert kwargs["provider"] is AuthProvider.ADC

@@ -18,7 +18,7 @@ import os
 import re
 from typing import Any, Dict, List
 
-from colab_cli.state import config_dir, make_private, private_opener
+from colab_cli.paths import config_dir, make_private, private_opener
 
 
 _DEVICE = re.compile(

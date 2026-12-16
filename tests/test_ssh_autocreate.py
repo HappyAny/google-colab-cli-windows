@@ -326,7 +326,7 @@ def test_proxy_mode_signal_handler_installation(
 def test_ssh_help_advertises_autocreate_flags(mocker, force_color):
     """`colab ssh --help` advertises --rm, --gpu, and --tpu."""
     mocker.patch("typer.rich_utils.FORCE_TERMINAL", force_color)
-    mocker.patch("colab_cli.cli.auto_update.run_background_check")
+    mocker.patch("colab_cli.auto_update.run_background_check")
     result = runner.invoke(app, ["ssh", "--help"])
     assert result.exit_code == 0
     for flag in ("--rm", "--gpu", "--tpu"):

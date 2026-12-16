@@ -918,7 +918,7 @@ def test_cli_public_api_respects_settings_json(
     real_state._settings_store.save(Settings(use_public_api=setting_val))
     mocker.patch("colab_cli.common.state", real_state)
     mocker.patch("colab_cli.cli.state", real_state)
-    mocker.patch("colab_cli.common.get_credentials", return_value=MagicMock())
+    mocker.patch("colab_cli.auth.get_credentials", return_value=MagicMock())
     mocker.patch("colab_cli.client.Client.list_assignments", return_value=[])
     mocker.patch("colab_cli.auto_update.run_background_check")
 

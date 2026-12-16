@@ -1,5 +1,6 @@
 ---
 log:
+2026-12-16: Direct subcommand help requests now skip the daily update check.
 2026-11-23: Initial design and maintainer workflow documentation for standalone version-gated update notices (`refs/tags/notices` on GitHub CDN) and the `tools/notices.py` management script.
 ---
 
@@ -150,6 +151,9 @@ There are two equivalent ways to retract all notices:
     disables both the PyPI check and standalone notices.
   - Pipeable and machine-parsed subcommands in `_AUTO_UPDATE_SUPPRESSED` (and
     non-TTY `ssh`) in `cli.py` never print notices.
+  - A subcommand followed only by `-h` or `--help` skips update checks and
+    cached notices. A script or remote command can still receive `--help`
+    as an argument.
 
 ## Testing Strategy
 

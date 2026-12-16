@@ -13,21 +13,17 @@
 # limitations under the License.
 
 import datetime
-import nbformat
 import os
 import re
 import sys
 import typer
 import uuid
-from nbformat.v4 import new_output
-from rich.console import Console
+from rich import get_console
 from typing import List, Optional
 from typing_extensions import Annotated
 
 from colab_cli.runtime import ColabRuntime
 from colab_cli.utils import handle_image, is_terminal_error, render_display_data
-
-_console = Console()
 
 TITLE_REGEX = re.compile(r"^\s*#\s*@title\s+(.*)", re.MULTILINE)
 ENV_KEY_REGEX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -81,6 +77,8 @@ def save_output(outputs, cell):
     if cell is None:
         return
 
+    from nbformat.v4 import new_output
+
     if not hasattr(cell, "outputs"):
         cell.outputs = []
     else:
@@ -124,7 +122,7 @@ def display_output(out, output_image=None):
         data = out["data"]
         text = render_display_data(data)
         if text is not None:
-            _console.print(text)
+            get_console().print(text)
         if png := data.get("image/png"):
             handle_image(png, "image/png", target_path=output_image)
         elif jpeg := data.get("image/jpeg"):
@@ -250,6 +248,8 @@ def exec_command(
     is_nb = file and file.lower().endswith(".ipynb")
     if file:
         if is_nb:
+            import nbformat
+
             typer.echo(f"[colab] Parsing notebook '{file}'...")
             with open(file, "r", encoding="utf-8-sig") as f:
                 nb = nbformat.read(f, as_version=4)

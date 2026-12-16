@@ -17,8 +17,6 @@ from typing import Optional
 import typer
 from typing_extensions import Annotated
 
-from colab_cli import auto_update
-from colab_cli.auto_update import get_app_version
 from colab_cli.common import state
 
 
@@ -306,6 +304,8 @@ def whoami():
 
 def version_command():
     """Show the version of the Colab CLI"""
+    from colab_cli.auto_update import get_app_version
+
     typer.echo(f"Version: {get_app_version()}")
 
 
@@ -323,6 +323,8 @@ def update_command(
     ] = False,
 ):
     """Check for latest version and print if an update is available"""
+    from colab_cli import auto_update
+
     if install and auto_update.is_portable():
         typer.echo(auto_update.PORTABLE_UPDATE, err=True)
         raise typer.Exit(code=1)

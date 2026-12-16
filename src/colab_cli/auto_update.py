@@ -22,6 +22,8 @@ notices fetched from a movable GitHub tag (`notices_url`), the on-disk
 command (`commands/utility.py`) delegates to `check_for_updates`.
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import platform
@@ -32,14 +34,17 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version as installed_version
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import typer
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
 from colab_cli.common import state
-from colab_cli.state import Settings, UpdateNotice, is_portable
+from colab_cli.paths import is_portable
+
+if TYPE_CHECKING:
+    from colab_cli.state import Settings, UpdateNotice
 
 PYPI_PACKAGE_NAME = "google-colab-cli"
 MAX_NOTICES = 3
@@ -147,6 +152,8 @@ def _parse_notices(payload: object) -> Optional[list[UpdateNotice]]:
         return None
     if not isinstance(raw_items, list):
         return None
+
+    from colab_cli.state import UpdateNotice
 
     notices: list[UpdateNotice] = []
     for item in raw_items:

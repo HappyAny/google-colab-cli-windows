@@ -32,14 +32,19 @@ from colab_cli.consumption import (
     ConsumptionUserInfo,
     consumption_user_info_from_tunnel,
 )
+from colab_cli.options import (
+    Accelerator,
+    COLAB_CLIENT_AGENT_HEADER,
+    HIGH_MEM_MACHINES as HIGH_MEM_MACHINES,
+    Shape,
+    Variant,
+    resolve_assign_shape as resolve_assign_shape,
+    shape_display_label as shape_display_label,
+)
 from colab_cli.utils import get_status_code
 
 # Standard Colab Headers
 ACCEPT_JSON_HEADER = {"key": "Accept", "value": "application/json"}
-COLAB_CLIENT_AGENT_HEADER = {
-    "key": "X-Colab-Client-Agent",
-    "value": "colab-cli",
-}
 COLAB_XSRF_TOKEN_HEADER = {"key": "X-Goog-Colab-Token", "value": ""}
 
 
@@ -64,59 +69,10 @@ def uuid_to_web_safe_base64(uuid_val: uuid.UUID) -> str:
     return transformed + padding
 
 
-class Accelerator(str, Enum):
-    NONE = "NONE"
-    G4 = "G4"
-    T4 = "T4"
-    L4 = "L4"
-    A100 = "A100"
-    H100 = "H100"
-    V5E1 = "V5E1"
-    V6E1 = "V6E1"
-
-
-class Variant(str, Enum):
-    DEFAULT = "DEFAULT"
-    GPU = "GPU"
-    TPU = "TPU"
-
-
 class AssignmentVariant(int, Enum):
     DEFAULT = 0
     GPU = 1
     TPU = 2
-
-
-class Shape(int, Enum):
-    STANDARD = 0
-    HIGH_RAM = 1
-
-
-# Accelerators that offer a distinct high-RAM shape (shape=hm) on /tun/m/assign;
-# all other accelerators only have a single shape and reject shape=hm with HTTP 400.
-HIGH_MEM_MACHINES = frozenset({Accelerator.NONE, Accelerator.T4, Accelerator.A100})
-
-
-def resolve_assign_shape(
-    accelerator: Optional[Accelerator],
-    *,
-    high_mem: bool = False,
-) -> Shape:
-    """Map CLI intent to the machine shape for /tun/m/assign.
-
-    Returns ``Shape.HIGH_RAM`` when high memory was requested and the
-    accelerator supports a choice; otherwise ``Shape.STANDARD``.
-    """
-    if high_mem and (accelerator is None or accelerator in HIGH_MEM_MACHINES):
-        return Shape.HIGH_RAM
-    return Shape.STANDARD
-
-
-def shape_display_label(shape: Union[Shape, str, int, None]) -> str:
-    """Human-friendly label for sessions/status output."""
-    if shape in (Shape.HIGH_RAM, "HIGH_RAM", 1):
-        return "High-RAM"
-    return "Standard"
 
 
 class RuntimeProxyInfo(BaseModel):

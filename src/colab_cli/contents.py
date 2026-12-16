@@ -12,14 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from __future__ import annotations
+
 import base64
 import json
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 
-import requests
-
-from colab_cli.state import SessionState
 from colab_cli.utils import get_status_code
+
+if TYPE_CHECKING:
+    from colab_cli.state import SessionState
 
 # (connect, read) seconds. The read timeout bounds the wait between bytes, not
 # the whole transfer, so large uploads/downloads still finish; a dropped
@@ -35,6 +38,8 @@ class ContentsClient:
     def _request(
         self, method: str, path: str, params: dict = None, json_data: dict = None
     ):
+        import requests
+
         # Quote the path, but don't encode slashes so directory paths stay intact
         quoted_path = quote(path.strip("/"), safe="/")
         url = f"{self.base_url}/api/contents/{quoted_path}"

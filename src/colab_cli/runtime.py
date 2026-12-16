@@ -17,9 +17,6 @@ import queue
 import time
 from typing import Any, Callable, Dict, List, Optional
 
-import jupyter_kernel_client
-import requests
-
 
 # The longest single wait for a kernel message, so a lost connection is noticed.
 _WAIT_SLICE_SEC = 1.0
@@ -96,6 +93,9 @@ class ColabRuntime:
     @property
     def kernel_client(self):
         if not self._kernel_client:
+            import jupyter_kernel_client
+            import requests
+
             retries = 3
             backoff = 2
             last_err = None

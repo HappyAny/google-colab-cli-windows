@@ -143,6 +143,6 @@ def test_state_client_use_public_api_precedence(
     st._settings_store = SettingsStore(str(tmp_path / "settings.json"))
     st._settings_store.save(Settings(use_public_api=setting_val))
     st.use_public_api = flag_val
-    mocker.patch("colab_cli.common.get_credentials", return_value=MagicMock())
+    mocker.patch("colab_cli.auth.get_credentials", return_value=MagicMock())
 
     assert st.client.use_public_api is expected

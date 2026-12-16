@@ -12,17 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from __future__ import annotations
+
 import base64
-import html2text
 import logging
 import sys
 import tempfile
 import webbrowser
 
-from typing import Optional, Union
+from typing import TYPE_CHECKING, Optional, Union
 
-from rich.markdown import Markdown
-from rich.text import Text
+if TYPE_CHECKING:
+    from rich.markdown import Markdown
+    from rich.text import Text
 
 
 def get_status_code(e: Exception) -> Optional[int]:
@@ -91,11 +93,17 @@ def render_display_data(data: dict) -> Union[Markdown, Text, None]:
     Returns a Rich renderable (Markdown or Text) or None when no text mime
     type is present.  Callers can pass the result directly to Console.print().
     """
-    if "text/markdown" in data:
-        return Markdown(data["text/markdown"])
-    if "text/html" in data:
+    if "text/markdown" in data or "text/html" in data:
+        from rich.markdown import Markdown
+
+        if "text/markdown" in data:
+            return Markdown(data["text/markdown"])
+        import html2text
+
         return Markdown(html2text.html2text(data["text/html"]))
     if "text/plain" in data:
+        from rich.text import Text
+
         return Text.from_ansi(data["text/plain"])
     return None
 

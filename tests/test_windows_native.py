@@ -118,7 +118,7 @@ def test_powershell_script(profile):
 @pytest.mark.parametrize("source", ["script", "notebook", "stdin", "repl"])
 def test_powershell_exec(profile, source, mock_common_state, mocker):
     mock_common_state.store.get.return_value = MagicMock()
-    mocker.patch("colab_cli.cli.auto_update.run_background_check")
+    mocker.patch("colab_cli.auto_update.run_background_check")
     runtime = execution.ColabRuntime.return_value
     runtime.execute_code.return_value = []
     body = "print('量子 🪐')"

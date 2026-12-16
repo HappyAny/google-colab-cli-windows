@@ -39,7 +39,7 @@ def client(session):
     return ContentsClient(session)
 
 
-@patch("colab_cli.contents.requests.request")
+@patch("requests.request")
 def test_list_dir(mock_request, client):
     mock_resp = MagicMock(spec=Response)
     mock_resp.status_code = 200
@@ -66,7 +66,7 @@ def test_list_dir(mock_request, client):
     assert len(res["content"]) == 2
 
 
-@patch("colab_cli.contents.requests.request")
+@patch("requests.request")
 def test_rm_file(mock_request, client):
     mock_resp = MagicMock(spec=Response)
     mock_resp.status_code = 204
@@ -83,7 +83,7 @@ def test_rm_file(mock_request, client):
     )
 
 
-@patch("colab_cli.contents.requests.request")
+@patch("requests.request")
 def test_404_error(mock_request, client):
     mock_resp = MagicMock(spec=Response)
     mock_resp.status_code = 404
@@ -93,7 +93,7 @@ def test_404_error(mock_request, client):
         client.list_dir("nonexistent")
 
 
-@patch("colab_cli.contents.requests.request")
+@patch("requests.request")
 def test_download_file(mock_request, client, tmp_path):
     mock_resp = MagicMock(spec=Response)
     mock_resp.status_code = 200
@@ -128,7 +128,7 @@ def test_download_file(mock_request, client, tmp_path):
     assert local_file.read_bytes() == content_bytes
 
 
-@patch("colab_cli.contents.requests.request")
+@patch("requests.request")
 def test_download_notebook_json_format(mock_request, client, tmp_path):
     """Downloading a format=json payload serializes valid 2-space indented JSON."""
     notebook_doc = {
@@ -164,7 +164,7 @@ def test_download_notebook_json_format(mock_request, client, tmp_path):
     assert raw == json.dumps(notebook_doc, indent=2)
 
 
-@patch("colab_cli.contents.requests.request")
+@patch("requests.request")
 def test_upload_file(mock_request, client, tmp_path):
     mock_resp = MagicMock(spec=Response)
     mock_resp.status_code = 200
@@ -227,7 +227,7 @@ def test_request_times_out_when_server_stops_responding(client, monkeypatch):
     assert isinstance(errors[0], requests.exceptions.Timeout)
 
 
-@patch("colab_cli.contents.requests.request")
+@patch("requests.request")
 def test_http_error_omits_proxy_token_url(mock_request, client):
     resp = Response()
     resp.status_code = 403
@@ -251,7 +251,7 @@ def test_http_error_omits_proxy_token_url(mock_request, client):
     assert "colab-runtime-proxy-token" not in str(err)
 
 
-@patch("colab_cli.contents.requests.request")
+@patch("requests.request")
 def test_transport_error_omits_proxy_token_url(mock_request, client):
     req = requests.Request(
         "GET",

@@ -16,13 +16,11 @@ import os
 import sys
 from typing import Optional
 
-import click
 import typer
 from typer.core import TyperGroup
 from typing_extensions import Annotated
 
-from colab_cli import auto_update
-from colab_cli.auth import AuthProvider
+from colab_cli.options import AuthProvider
 from colab_cli.common import state, setup_logging
 from colab_cli.commands import (
     session,
@@ -44,8 +42,16 @@ class AlphabeticalGroup(TyperGroup):
     `colab help` benefit from a deterministic, alphabetical listing.
     """
 
-    def list_commands(self, ctx: click.Context) -> list[str]:
+    def list_commands(self, ctx: typer.Context) -> list[str]:
         return sorted(super().list_commands(ctx))
+
+    def resolve_command(self, ctx: typer.Context, args: list[str]):
+        """Identify direct help requests before the group callback checks for updates."""
+        name, command, remaining = super().resolve_command(ctx, args)
+        ctx.meta["colab.help_only"] = (
+            len(remaining) == 1 and remaining[0] in ctx.help_option_names
+        )
+        return name, command, remaining
 
 
 app = typer.Typer(
@@ -135,7 +141,13 @@ def callback(
     }
     subcommand = ctx.invoked_subcommand
     piped_ssh = subcommand == "ssh" and not execution.is_stdout_tty()
-    if subcommand not in _AUTO_UPDATE_SUPPRESSED and not piped_ssh:
+    if (
+        subcommand not in _AUTO_UPDATE_SUPPRESSED
+        and not piped_ssh
+        and not ctx.meta.get("colab.help_only")
+    ):
+        from colab_cli import auto_update
+
         auto_update.run_background_check()
 
 
@@ -159,7 +171,7 @@ def help_command(
         typer.echo(f"No such command '{command}'.", err=True)
         raise typer.Exit(code=2)
 
-    with click.Context(cmd, info_name=command, parent=ctx.parent) as cmd_ctx:
+    with typer.Context(cmd, info_name=command, parent=ctx.parent) as cmd_ctx:
         typer.echo(cmd.get_help(cmd_ctx))
 
 

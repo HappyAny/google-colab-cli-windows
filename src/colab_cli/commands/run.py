@@ -30,19 +30,17 @@ Designed to support shebangs:
 See docs/05_run_command.md for the full design.
 """
 
+from __future__ import annotations
+
 import datetime
 import logging
 import os
 import uuid
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional
 
 import typer
 from typing_extensions import Annotated
 
-from colab_cli.client import (
-    HIGH_MEM_MACHINES,
-    PostAssignmentResponse,
-)
 from colab_cli.commands.execution import (
     _build_env_prelude,
     _exit_code_from_outputs,
@@ -55,9 +53,12 @@ from colab_cli.commands.session import (
     assign_runtime,
     resolve_runtime_options,
 )
+from colab_cli.options import HIGH_MEM_MACHINES
 from colab_cli.runtime import ColabRuntime
-from colab_cli.state import SessionState
 from colab_cli.utils import is_terminal_error
+
+if TYPE_CHECKING:
+    from colab_cli.state import SessionState
 
 logger = logging.getLogger(__name__)
 
@@ -245,6 +246,9 @@ def run_command(
     if not os.path.isfile(script):
         typer.echo(f"[colab] Script not found: {script}", err=True)
         raise typer.Exit(2)
+
+    from colab_cli.client import PostAssignmentResponse
+    from colab_cli.state import SessionState
 
     name = session or f"run-{uuid.uuid4().hex[:6]}"
     variant, accelerator, shape = resolve_runtime_options(gpu, tpu, high_mem=high_mem)

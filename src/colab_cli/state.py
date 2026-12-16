@@ -15,13 +15,18 @@
 import contextlib
 import json
 import os
-from pathlib import Path
-import sys
 from datetime import datetime
 from typing import Dict, Optional, Tuple, Iterator, IO
 
 import filelock
 from pydantic import BaseModel, ConfigDict, Field
+
+from colab_cli.paths import (
+    config_dir,
+    is_portable as is_portable,
+    make_private,
+    private_opener,
+)
 
 
 class SessionState(BaseModel):
@@ -59,46 +64,6 @@ class Settings(BaseModel):
     use_public_api: bool = False
     public_api_supported: Optional[bool] = None
     tunnel_api_supported: Optional[bool] = None
-
-
-_OWNER_ONLY_MODE = 0o600
-
-
-def is_portable() -> bool:
-    return (Path(sys.executable).parent / "colab-portable").is_file()
-
-
-def config_dir() -> str:
-    """Keep existing profiles in place. New Windows profiles use LocalAppData."""
-    if override := os.environ.get("COLAB_CLI_HOME"):
-        return os.path.abspath(os.path.expanduser(override))
-    legacy = os.path.expanduser("~/.config/colab-cli")
-    local = os.environ.get("LOCALAPPDATA")
-    if os.name != "nt" or os.path.isdir(legacy):
-        return legacy
-    target = os.path.join(local, "colab-cli") if local else legacy
-    if is_portable() and not os.path.isdir(target):
-        try:
-            os.makedirs(target, mode=0o700, exist_ok=True)
-        except (PermissionError, FileNotFoundError, NotADirectoryError):
-            return str(Path(sys.executable).parent.parent / "data")
-    return target
-
-
-def private_opener(path: str, flags: int) -> int:
-    """Opens `path` for `open(opener=...)` and returns its file descriptor.
-
-    POSIX files use mode 0600. Windows files inherit the directory ACL.
-    """
-    return os.open(path, flags, _OWNER_ONLY_MODE)
-
-
-def make_private(path: str) -> None:
-    """Tighten POSIX permissions. Windows chmod only toggles read-only mode."""
-    if os.name == "nt":
-        return
-    with contextlib.suppress(OSError):
-        os.chmod(path, _OWNER_ONLY_MODE)
 
 
 class _LockedFileStore:

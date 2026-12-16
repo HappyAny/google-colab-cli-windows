@@ -18,16 +18,12 @@ import sys
 import json
 from typing import Optional, List
 import typer
-from rich.console import Console
+from rich import get_console
 from typing_extensions import Annotated
 
 from colab_cli.runtime import ColabRuntime
 from colab_cli.contents import ContentsClient
-from colab_cli.auth import get_credentials
 from colab_cli.utils import get_status_code, open_url_in_browser, render_display_data
-
-_console = Console()
-
 
 # Default execute() timeout for human-in-the-loop automations (auth /
 # drivemount). The kernel goes silent while the user completes a browser
@@ -152,6 +148,8 @@ def run_automation(
                 f"\n[colab] Intercepted Drive Auth Request. Connecting to {state.client.colab_domain}..."
             )
 
+            from colab_cli.auth import get_credentials
+
             creds = get_credentials(
                 state.client_oauth_config, provider=state.auth_provider
             )
@@ -258,7 +256,7 @@ def run_automation(
             elif "data" in out:
                 text = render_display_data(out["data"])
                 if text is not None:
-                    _console.print(text)
+                    get_console().print(text)
             elif out.get("output_type") == "error":
                 ename = out.get("ename", "Error")
                 evalue = out.get("evalue", "")

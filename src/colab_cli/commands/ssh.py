@@ -37,6 +37,8 @@ reading the ``.pub`` file directly when present and falling back to
 rejected by the server, so ``id_rsa`` is not auto-selected.
 """
 
+from __future__ import annotations
+
 import contextlib
 import json
 import os
@@ -47,17 +49,20 @@ import signal
 import subprocess
 import sys
 import threading
-from typing import Callable, Optional
+from typing import TYPE_CHECKING, Callable, Optional
 from urllib.parse import urlparse
 import uuid
 
-from colab_cli.auth import AuthProvider
-from colab_cli.client import COLAB_CLIENT_AGENT_HEADER
-from colab_cli.commands import execution
-from colab_cli.state import SessionState
 import typer
 from typing_extensions import Annotated
-import websocket
+
+from colab_cli.commands import execution
+from colab_cli.options import AuthProvider, COLAB_CLIENT_AGENT_HEADER
+
+if TYPE_CHECKING:
+    import websocket
+
+    from colab_cli.state import SessionState
 
 _SSH_PATH = "/colab/ssh"
 # ssh-rsa keys are rejected server-side, so they are not auto-selected.
@@ -372,6 +377,8 @@ def _connect_websocket(url: str, pubkey: str) -> websocket.WebSocket:
       typer.Exit: On any handshake or connection failure (exit code 1), after
         printing an actionable message.
     """
+    import websocket
+
     ws = websocket.WebSocket()
     agent = COLAB_CLIENT_AGENT_HEADER
     header = [f"{_PUBKEY_HEADER}: {pubkey}", f"{agent['key']}: {agent['value']}"]
@@ -428,9 +435,6 @@ def _killStaleSshd(session: SessionState) -> None:
         rt.stop()
 
 
-_DATA_OPCODES = (websocket.ABNF.OPCODE_BINARY, websocket.ABNF.OPCODE_TEXT)
-
-
 def _bridge_proxy_mode(ws: websocket.WebSocket) -> int:
     """Bridges the WebSocket <-> stdin/stdout as an OpenSSH ProxyCommand.
 
@@ -440,6 +444,9 @@ def _bridge_proxy_mode(ws: websocket.WebSocket) -> int:
     Returns:
       0 when either side closes.
     """
+    import websocket
+
+    data_opcodes = (websocket.ABNF.OPCODE_BINARY, websocket.ABNF.OPCODE_TEXT)
     stdin_fd = sys.stdin.buffer.fileno()
 
     def stdin_to_ws():
@@ -461,7 +468,7 @@ def _bridge_proxy_mode(ws: websocket.WebSocket) -> int:
             opcode, frame = ws.recv_data(control_frame=True)
             if opcode == websocket.ABNF.OPCODE_CLOSE:
                 break
-            if opcode not in _DATA_OPCODES:
+            if opcode not in data_opcodes:
                 continue
             if isinstance(frame, str):
                 frame = frame.encode("utf-8")

@@ -12,26 +12,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from __future__ import annotations
+
 import logging
 import os
 import re
 import sys
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import typer
 
-from colab_cli.auth import AuthProvider, get_credentials
-from colab_cli.client import Client, Prod, RuntimeProxyInfo
 from colab_cli.history import HistoryLogger
-from colab_cli.state import (
-    SessionState,
-    StateStore,
-    SettingsStore,
-    config_dir,
-    make_private,
-    private_opener,
-)
+from colab_cli.options import AuthProvider
+from colab_cli.paths import config_dir, make_private, private_opener
+
+if TYPE_CHECKING:
+    from colab_cli.client import RuntimeProxyInfo
+    from colab_cli.state import SessionState
 
 # Headroom so a token doesn't expire mid-command.
 TOKEN_REFRESH_MARGIN = timedelta(minutes=5)
@@ -59,12 +57,16 @@ class State:
     @property
     def store(self):
         if self._store is None:
+            from colab_cli.state import StateStore
+
             self._store = StateStore(self.config_path)
         return self._store
 
     @property
     def settings_store(self):
         if self._settings_store is None:
+            from colab_cli.state import SettingsStore
+
             # We don't currently allow overriding settings path via CLI,
             # but we could if needed. For now, use default.
             self._settings_store = SettingsStore()
@@ -79,6 +81,9 @@ class State:
     @property
     def client(self):
         if self._client is None:
+            from colab_cli.auth import get_credentials
+            from colab_cli.client import Client, Prod
+
             creds = get_credentials(
                 self.client_oauth_config, provider=self.auth_provider
             )

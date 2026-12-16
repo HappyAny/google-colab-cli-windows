@@ -521,7 +521,7 @@ def test_proxy_command_child_reads_the_parent_config(
     alt.write_text(json.dumps({session["name"]: session}))
     monkeypatch.setattr("colab_cli.cli.state", mock_common_state)
     mock_common_state.store.get.return_value = _session_for(server.port)
-    mocker.patch("colab_cli.cli.auto_update.run_background_check")
+    mocker.patch("colab_cli.auto_update.run_background_check")
     mocker.patch.object(ssh.sys, "platform", "linux")
     call = mocker.patch.object(ssh.subprocess, "call", return_value=0)
 

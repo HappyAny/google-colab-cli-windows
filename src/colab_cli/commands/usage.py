@@ -14,12 +14,11 @@
 
 import typer
 
-from colab_cli.consumption import format_consumption_status
-
 
 def usage():
     """Show account compute-unit usage rate and balance"""
     from colab_cli.common import state
+    from colab_cli.consumption import format_consumption_status
 
     try:
         result = state.client.get_consumption_user_info()

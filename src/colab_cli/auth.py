@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import enum
 import json
 import logging
 from importlib import resources
@@ -33,17 +32,9 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 
+from colab_cli.options import AuthProvider
+
 logger = logging.getLogger(__name__)
-
-
-class AuthProvider(str, enum.Enum):
-    """Authentication strategy for talking to the Colab backend.
-
-    Values are the lowercase strings accepted by the global ``--auth`` flag.
-    """
-
-    OAUTH2 = "oauth2"
-    ADC = "adc"
 
 
 # Standard Scopes for Colab and Drive (Public Auth)

@@ -12,28 +12,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import uuid
-from typing import Optional, Union
+from __future__ import annotations
 
-import requests
+import uuid
+from typing import TYPE_CHECKING, Optional, Union
+
 import typer
 from typing_extensions import Annotated
 
-from colab_cli.client import (
+from colab_cli.options import (
     Accelerator,
-    Assignment,
-    ColabRequestError,
     HIGH_MEM_MACHINES,
-    PostAssignmentResponse,
     Shape,
-    TooManyAssignmentsError,
     Variant,
     resolve_assign_shape,
     shape_display_label,
 )
 from colab_cli.utils import get_status_code
-from colab_cli.state import SessionState
 from colab_cli.runtime import ColabRuntime
+
+if TYPE_CHECKING:
+    from colab_cli.client import Assignment, PostAssignmentResponse
+    from colab_cli.state import SessionState
 
 
 def _hardware_label(accelerator: str) -> str:
@@ -124,6 +124,10 @@ def assign_runtime(
     shape: Optional[Shape],
 ) -> Union[PostAssignmentResponse, Assignment]:
     """Allocate a runtime via ``client.assign`` with actionable error handling."""
+    import requests
+
+    from colab_cli.client import ColabRequestError, TooManyAssignmentsError
+
     try:
         return client.assign(
             uuid.uuid4(), variant=variant, accelerator=accelerator, shape=shape
@@ -212,7 +216,9 @@ def new(
     ] = False,
 ):
     """Create a new session"""
+    from colab_cli.client import PostAssignmentResponse
     from colab_cli.common import state
+    from colab_cli.state import SessionState
 
     name = session or uuid.uuid4().hex[:6]
     variant, accelerator, shape = resolve_runtime_options(gpu, tpu, high_mem=high_mem)
@@ -241,8 +247,6 @@ def new(
         )
         url = res.runtime_proxy_info.url if hasattr(res, "runtime_proxy_info") else ""
         endpoint = res.endpoint
-
-    # Importing locally to avoid a top-level circular import via auth.
 
     s = SessionState(
         name=name,
