@@ -71,7 +71,7 @@ def callback(
         Optional[str],
         typer.Option(
             "--account",
-            help="Use this account for one command. See 'colab account list'.",
+            help="Use an email or alias for one command. See 'colab account list'.",
         ),
     ] = None,
     client_oauth_config: Annotated[
@@ -117,7 +117,10 @@ def callback(
         profile = accounts.resolve(account_name)
         if config:
             accounts.check_session_file(profile, config)
-        if profile.key and auth == AuthProvider.ADC:
+        if auth == AuthProvider.ADC and (
+            profile.key
+            or (account_name and account_name.lower() != accounts.DEFAULT.name)
+        ):
             raise accounts.AccountError(
                 "Named accounts use OAuth. For ADC, use '--account default --auth adc'."
             )

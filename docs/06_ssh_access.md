@@ -1,5 +1,6 @@
 ---
 log:
+2026-12-16: Documented how the SSH proxy retains its profile when users select an email or an alias.
 2026-12-16: The SSH proxy process inherits the selected account through an explicit global option. A switch in another terminal cannot redirect an active connection.
 2026-12-15: Kept the loopback listener active during Windows subprocess startup and isolated the child profile.
 2026-12-05: `colab ssh` now passes `-o ControlMaster=no -o ControlPath=none` so `Host *` multiplexing in `~/.ssh/config` cannot route commands for one session to another session's runtime (discussion #247).
@@ -27,6 +28,7 @@ log:
 # Design: `colab ssh` — SSH-over-WebSocket Runtime Access
 
 The portable Windows launcher starts the bundled `runtime\python.exe`. OpenSSH uses the same interpreter for the proxy subprocess.
+The CLI resolves an email or alias before it starts the SSH proxy. The proxy receives the local profile name in `--account`. The email stays out of the shell command.
 The loopback tests wait for the child process to connect. The subprocess timeout also covers a slow Python startup.
 
 ## Motivation

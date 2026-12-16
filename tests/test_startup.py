@@ -40,6 +40,11 @@ finally:
         (["exec", "--help"], "--session", 0),
         (["log"], "No session history", 0),
         (["account", "list"], "* default", 0),
+        (["account", "current"], "default", 0),
+        (["account", "add", "work"], "Selected account", 0),
+        (["account", "switch", "default"], "Selected account", 0),
+        (["account", "alias", "default", "home"], "Added alias", 0),
+        (["account", "add", "--help"], "Optional local alias", 0),
         (["run", "missing.py"], "missing.py", 2),
     ],
 )

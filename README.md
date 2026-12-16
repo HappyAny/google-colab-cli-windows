@@ -10,7 +10,7 @@ Designed to support seamless developer productivity, headless automation, and AI
 > **Windows x64** — This fork includes a native Windows build. See the [Windows guide](WINDOWS.md) for PowerShell examples and build instructions.
 > The [upstream project](https://github.com/googlecolab/google-colab-cli) lists Linux and macOS as supported platforms. The upstream installation commands below install Google's package.
 
-Use `colab account add work` to create and select a second profile. Run `colab sessions` to sign in. The original account remains available through `colab account switch default`. Use `colab --account work sessions` for a single command. See the [account guide](WINDOWS.md#切换-google-账号).
+This port adds support for multiple Google accounts. Run `colab account add` to sign in without an alias. Use `colab account list` to see your verified email addresses. Run `colab account switch me@example.com` to select an account. To add an alias, run `colab account alias me@example.com work`. You can then use `colab --account work sessions` for one command. If you already signed in with an earlier build, run `colab account sync default` or `colab account sync work` first. See the [account guide](WINDOWS.md#切换-google-账号).
 
 > [!TIP]
 > Looking for in-notebook, interactive agent-assisted coding instead of a terminal workflow? See the [Colab MCP Server](https://github.com/googlecolab/colab-mcp).

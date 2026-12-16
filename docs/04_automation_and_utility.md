@@ -1,5 +1,6 @@
 ---
 log:
+2026-12-16: Added sign-in without an alias, email selection and synchronization for existing profiles.
 2026-12-16: Added named OAuth accounts, a persistent selection and a per-command override.
 2026-12-16: Deferred imports for local commands. Added a direct version query and precompiled Python modules to the Windows bundle.
 2026-12-15: Added Windows console input for Drive consent, portable build notices, safe history filenames and support for UTF-8 OAuth configuration files.
@@ -37,23 +38,35 @@ managing local state, or inspecting the environment.
 
 ## Local account selection
 
-`colab account add NAME` creates and selects a local profile. The first cloud
-request asks Google to show its [account chooser](https://developers.google.com/identity/openid-connect/openid-connect#authenticationuriparameters).
-`colab account list` and `colab account current` work offline. These commands
-show aliases. Use `colab whoami` to verify the email address online.
+`colab account add` and `colab account login` open the Google account chooser
+through the existing OAuth flow. The CLI gets the verified email and subject
+ID from the [Google UserInfo endpoint](https://developers.google.com/identity/openid-connect/openid-connect#obtainuserinfo).
+The CLI uses the subject ID to identify a returning user. An email change
+keeps the same profile. An email conflict or a different subject on an
+existing profile stops the operation before it can overwrite credentials.
 
-`colab account switch NAME` changes the selection for future commands.
-`--account NAME` selects a profile for one command. The CLI reads the
-selection before it opens logs or initializes the session store. A switch
-does not stop runtimes. A process that already started retains its selection.
+`colab account add NAME` still creates and selects a local profile offline.
+The first interactive sign-in links the email. For a profile that already
+has cached credentials, run `colab account sync [NAME]` to get its email.
+This command keeps the current selection. It can request a new sign-in
+if the cached credentials are unavailable or expired.
+
+`colab account alias ACCOUNT NAME` adds a local alias. `colab account list`
+shows emails and aliases. `colab account current` prints the selected email
+or the local name if there is no email. These operations work offline.
+`colab account switch ACCOUNT` changes the selection for future commands.
+`--account ACCOUNT` selects a profile for one command. Both accept an
+email address or an alias. A switch leaves running processes and runtimes
+alone. The CLI reads the selection before it opens logs or initializes
+the session store.
 
 The original `default` profile keeps its credential target and data paths.
 Only this profile can migrate or remove a legacy token. Each new profile
-has a random identifier. The CLI uses it for the keyring service name
-and the directory that contains sessions, settings, logs and history.
-The CLI replaces `accounts.json` atomically under a lock. It stores only
-the selected name and the mapping from aliases to identifiers.
-ADC uses the system identity and requires the default profile.
+has a random identifier for its keyring entry and its directory for
+sessions, settings, logs and history. The CLI replaces `accounts.json`
+atomically under a lock after it verifies the identity. The file stores
+the selection, local identifiers, aliases, verified emails and Google subject IDs.
+OAuth tokens stay in the OS keyring. ADC requires the default profile.
 
 ## Authentication Strategies (CLI Backend)
 

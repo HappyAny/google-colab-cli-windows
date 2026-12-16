@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from contextlib import ExitStack
 import json
 import logging
 from importlib import resources
@@ -265,7 +266,9 @@ def clear_oauth_token() -> bool:
 REMOTE_REDIRECT_URI = "https://sdk.cloud.google.com/applicationdefaultauthcode.html"
 
 
-def _run_remote_flow(client_config: dict) -> Credentials:
+def _run_remote_flow(
+    client_config: dict, *, choose_account: bool = False
+) -> Credentials:
     """Run the remote copy-paste OAuth2 flow.
 
     Prints an authorization URL, waits for the user to sign in and paste back
@@ -275,7 +278,11 @@ def _run_remote_flow(client_config: dict) -> Credentials:
     """
     flow = InstalledAppFlow.from_client_config(client_config, PUBLIC_SCOPES)
     flow.redirect_uri = REMOTE_REDIRECT_URI
-    prompt = "select_account consent" if accounts.current().key else "consent"
+    prompt = (
+        "select_account consent"
+        if choose_account or accounts.current().key
+        else "consent"
+    )
     auth_url, _ = flow.authorization_url(prompt=prompt, token_usage="remote")
 
     typer.echo("\nTo authorize colab-cli, visit this URL in any browser:\n", err=True)
@@ -292,10 +299,7 @@ def _run_remote_flow(client_config: dict) -> Credentials:
     return flow.credentials
 
 
-def _get_google_auth_credentials(config_path: str) -> Credentials:
-    """
-    Retrieves credentials using standard public OAuth2 flow.
-    """
+def _load_client_config(config_path: str) -> dict:
     client_config = None
     if os.path.exists(config_path):
         with open(config_path, "r", encoding="utf-8-sig") as f:
@@ -315,8 +319,98 @@ def _get_google_auth_credentials(config_path: str) -> Credentials:
             "Please provide a valid path via -c/--client-oauth-config."
         )
 
+    return client_config
+
+
+def _google_identity(creds: Credentials) -> accounts.Identity:
+    """Use Google's authenticated UserInfo response. Email can change over time."""
+    import requests as http
+
+    try:
+        response = http.get(
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            headers={"Authorization": f"Bearer {creds.token}"},
+            timeout=10,
+            allow_redirects=False,
+        )
+        if response.status_code != 200:
+            raise ValueError
+        claims = response.json()
+        verified = claims["email_verified"]
+        if verified is not True and verified != "true":
+            raise ValueError
+        return accounts.Identity.parse(claims["sub"], claims["email"])
+    except (http.RequestException, ValueError, TypeError, KeyError) as exc:
+        raise accounts.AccountError(
+            "Could not verify your Google email. Check the connection and allow email access."
+        ) from exc
+
+
+def _restore_token(profile: accounts.Profile, previous: str | None):
+    with accounts.bind(profile):
+        if previous is None:
+            _delete_token_from_keyring()
+        else:
+            _save_token_to_keyring(previous)
+
+
+class _KeyringUnavailable(accounts.AccountError):
+    """An ordinary cloud command can still use the in-memory credentials."""
+
+
+def _store_sign_in(creds: Credentials, rollback: ExitStack):
+    try:
+        previous = _get_token_from_keyring()
+        token = creds.to_json()
+        _save_token_to_keyring(token)
+        rollback.callback(_restore_token, accounts.current(), previous)
+        if _get_token_from_keyring() != token:
+            raise OSError("Keyring read-back failed.")
+    except Exception as exc:
+        raise _KeyringUnavailable("The OS keyring did not save the sign-in.") from exc
+
+
+def _register(
+    creds: Credentials, target: accounts.Profile | None, *, save: bool
+) -> accounts.Profile:
+    """Verify before locking. Roll back the keyring if publishing the index fails."""
+    identity = _google_identity(creds)
+    try:
+        with ExitStack() as rollback:
+            with accounts.link(identity, target) as profile, accounts.bind(profile):
+                if save:
+                    _store_sign_in(creds, rollback)
+            rollback.pop_all()
+            return profile
+    except accounts.AccountError:
+        raise
+    except Exception as exc:
+        raise accounts.AccountError(
+            "Could not save the account. Check your OS keyring and CLI data directory."
+        ) from exc
+
+
+def login_account(config_path: str) -> accounts.Profile:
+    """Always show the chooser before choosing a credential target."""
+    creds = _run_remote_flow(_load_client_config(config_path), choose_account=True)
+    return _register(creds, None, save=True)
+
+
+def sync_account(config_path: str, profile: accounts.Profile) -> accounts.Profile:
+    """Link an existing profile without changing the persistent selection."""
+    with accounts.bind(profile):
+        _get_google_auth_credentials(config_path, sync=True)
+    return accounts.resolve(profile.name)
+
+
+def _get_google_auth_credentials(
+    config_path: str, *, sync: bool = False
+) -> Credentials:
+    """Retrieve credentials using the standard public OAuth2 flow."""
+    client_config = _load_client_config(config_path)
     creds = None
     needs_save = False
+    signed_in = False
 
     try:
         token_json = _get_token_from_keyring()
@@ -347,10 +441,24 @@ def _get_google_auth_credentials(config_path: str) -> Credentials:
             except Exception as e:
                 logger.warning(f"Failed to refresh token: {e}")
                 creds = None
-
+        else:
+            creds = None
         if not creds:
             creds = _run_remote_flow(client_config)
+            signed_in = True
         needs_save = True
+
+    if sync or (signed_in and accounts.selected is not None):
+        try:
+            _register(creds, accounts.current(), save=needs_save)
+        except _KeyringUnavailable as exc:
+            if sync:
+                raise
+            typer.echo(f"Warning: {exc} Sign in again on the next command.", err=True)
+        else:
+            if needs_save:
+                _remove_legacy_token()
+        return creds
 
     if needs_save:
         try:
@@ -489,7 +597,11 @@ def get_credentials(
     if provider == AuthProvider.OAUTH2:
         if not config_path:
             config_path = os.path.expanduser("~/.colab-cli-oauth-config.json")
-        creds = _get_google_auth_credentials(config_path)
+        try:
+            creds = _get_google_auth_credentials(config_path)
+        except accounts.AccountError as exc:
+            typer.echo(f"[colab] {exc}", err=True)
+            raise typer.Exit(1) from exc
     elif provider == AuthProvider.ADC:
         creds = _get_adc_credentials()
     else:

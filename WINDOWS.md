@@ -16,29 +16,35 @@
 
 ## 切换 Google 账号
 
-已有登录保留在 `default`。先给第二个账号起个本地别名，例如 `work` 或 `学校`。添加后会立即选中它，首次访问 Google 时再登录。
+多账号管理是本移植版增加的功能。登录使用 Google OAuth。以下示例假设你已经把 `colab.exe` 的目录加入 PATH。
+
+**新账号**可以直接登录，别名可选。
 
 ~~~powershell
-colab account add work
-colab sessions
+colab account add
+colab account list
 ~~~
 
-打开终端给出的链接，在 Google 页面选择第二个账号。把授权码粘贴回本机终端。用 `colab whoami` 联网核对邮箱。授权成功后，后续切换会复用各自的登录，直到授权过期、撤销或退出。
+`colab account login` 和不带参数的 `colab account add` 效果相同。打开终端给出的链接，选择 Google 账号并授权。把授权码粘贴回本机终端。CLI 读取 Google 已验证的邮箱，保存登录并选中该账号。再次登录同一 Google 账号时，CLI 复用已关联的配置。即使邮箱更改，原有别名、会话和历史也会保留。
+
+**旧版已登录的账号**请先执行一次 `colab account sync default` 或 `colab account sync work`，把邮箱关联到原有配置。省略名称会同步当前账号。同步优先复用现有登录，必要时提示重新授权。同步不改变当前选择。请在旧配置上同步，避免把同一账号添加到另一份配置。
 
 | 操作 | 命令 |
 |---|---|
-| 查看所有别名，星号标记当前选择 | `colab account list` |
-| 只显示当前别名 | `colab account current` |
+| 查看邮箱和别名，星号标记当前选择 | `colab account list` |
+| 显示当前邮箱，未关联时显示本地名称 | `colab account current` |
+| 用邮箱切换 | `colab account switch me@example.com` |
+| 给已登录的账号添加别名 | `colab account alias me@example.com work` |
+| 用别名切换 | `colab account switch work` |
 | 切回原账号 | `colab account switch default` |
-| 重新选中第二个账号 | `colab account switch work` |
-| 仅这次查看原账号的会话 | `colab --account default sessions` |
-| 仅退出第二个账号的本地登录 | `colab --account work logout` |
+| 仅本次使用另一个邮箱 | `colab --account me@example.com sessions` |
+| 仅退出指定账号的本地登录 | `colab --account work logout` |
 
-别名由 1 至 48 个英文字母、汉字、数字、下划线或连字符组成，以字母、汉字或数字开头。英文不区分大小写。别名和实际邮箱可以不同。
+把 `me@example.com` 换成列表中的邮箱。用 `colab account add work` 仍可先离线创建并选中别名，再用 `colab sessions` 登录。别名由 1 至 48 个英文字母、汉字、数字、下划线或连字符组成，以字母、汉字或数字开头。邮箱和别名均不区分英文大小写。
 
-切换只影响之后启动的命令，同一配置目录下的其他终端也会沿用这项选择。需要固定账号的脚本请把 `--account 别名` 放在子命令前。切换不会停止云端运行时，旧会话可能继续计费。用 `colab --account default sessions` 查看原账号的会话。
+查看列表、显示当前选择、设置别名和切换账号都能离线完成。列表展示本地保存的身份，退出登录后仍保留邮箱和别名。重新授权时请选回同一 Google 账号。切换只影响之后启动的命令，同一配置目录下的其他终端也会沿用这项选择。脚本可把 `--account 邮箱或别名` 放在子命令前。切换不会停止云端运行时，旧会话可能继续计费。
 
-每个别名使用独立的系统凭据条目和独立的会话、设置、日志及历史目录。配置根目录的 `accounts.json` 保存当前选择和本地标识。请保留此文件，它不含 OAuth 令牌。原账号沿用原目录，其他账号使用 `accounts\<标识>`。若自行指定 `--config`，请给各账号使用不同的外部会话文件。命名账号使用 OAuth。若要使用系统 ADC，请执行 `colab --account default --auth adc sessions`。
+一个账号的邮箱和别名共用同一条系统凭据和同一份会话、设置、日志及历史。不同账号各自隔离。配置根目录的 `accounts.json` 保存当前选择、邮箱、Google 账号 ID、别名和本地标识，不含 OAuth 令牌。请妥善保管此文件。原账号沿用原目录，其他账号使用 `accounts\<标识>`。若自行指定 `--config`，请给各账号使用不同的外部会话文件。若要使用系统 ADC，请执行 `colab --account default --auth adc sessions`。
 
 ## 执行 Python 和笔记本
 

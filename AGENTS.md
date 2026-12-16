@@ -81,6 +81,7 @@ The package version is derived from the git tag via `hatch-vcs` (see `pyproject.
 22. **Concise Code & No One-Line Comments**: Write concise, self-explanatory code and do NOT write single-line comments. Use docstrings or multi-line explanations only when genuinely necessary to explain non-obvious invariants.
 23. **Windows startup**: Keep local commands independent of cloud authentication, Jupyter and notebook imports. Check the extracted bundle with `integration/windows_native/test_bundle.py`. Compare fresh processes with `integration/windows_native/benchmark_startup.py` when you change startup or packaging.
 24. **Account isolation**: Preserve the original keyring target and legacy token migration for `default`. Test named accounts with identical session names, separate credentials, and the per-command override. Keep account selection offline.
+25. **Email and aliases**: Let users sign in without assigning an alias. Accept a verified Google email address or an optional alias for the same profile. Keep existing aliases and identify returning Google accounts by their subject ID.
 
 ## Agent Execution Limitations (What I Can vs Cannot Run)
 As an AI agent operating via non-interactive shell tools (`run_shell_command`), there are strict limits on what I can test autonomously without human intervention:

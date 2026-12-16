@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 
 
 def check_startup(exe: Path, home: Path, env: dict):
@@ -124,6 +125,33 @@ def verify(exe: Path, base: Path):
     run("account", "switch", "default")
     assert run("account", "current").strip() == "default"
     assert "/tun/m/original" in run("url", "-s", "测试")
+    index_path = data / "accounts.json"
+    index = json.loads(index_path.read_bytes())
+    index["identities"] = {
+        "研究": {"email": "alice+lab@example.org", "sub": "test-only-1"}
+    }
+    index_path.write_text(json.dumps(index), encoding="utf-8")
+    run("account", "alias", "alice+lab@example.org", "work")
+    assert "alice+lab@example.org (研究, work)" in run("account", "list")
+    assert "/tun/m/alternate" in run("--account", "work", "url", "-s", "测试")
+    assert run("account", "current").strip() == "default"
+    run("account", "switch", "ALICE+LAB@EXAMPLE.ORG")
+    assert run("account", "current").strip() == "alice+lab@example.org"
+    assert "/tun/m/alternate" in run("url", "-s", "测试")
+    run("account", "switch", "default")
+    before = index_path.read_bytes()
+    prompt = run("account", "add", expected=1)
+    url = next(
+        word
+        for word in prompt.split()
+        if word.startswith("https://accounts.google.com/")
+    )
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+    assert set(query["prompt"][0].split()) == {"select_account", "consent"}
+    assert query["token_usage"] == ["remote"]
+    assert "Enter the authorization code" in prompt
+    assert index_path.read_bytes() == before
+    print("OK email, alias and cancelled sign-in", flush=True)
     auth = subprocess.run(
         [exe, "sessions"],
         cwd=home,
