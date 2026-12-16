@@ -1,6 +1,8 @@
 # Colab CLI Windows x64 便携版
 
-这是基于 [Google 官方源码](https://github.com/googlecolab/google-colab-cli/tree/c8e05b6) 的社区移植版，保留 Apache 2.0 许可证。命令行程序在 Windows 本机运行，脚本默认在远端 Colab 环境运行。使用便携包无需安装 Python、Git 或 WSL。
+这是基于 [Google 官方源码](https://github.com/googlecolab/google-colab-cli/tree/8ba63ff) 的社区移植版，保留 Apache 2.0 许可证。命令行程序在 Windows 本机运行，脚本默认在远端 Colab 环境运行。使用便携包无需安装 Python、Git 或 WSL。
+
+便携包包含 Requests 的 SOCKS 代理支持。`colab install`、`colab auth` 和 `colab drivemount` 会返回内核的退出码。PowerShell 脚本可以用 `$LASTEXITCODE` 检查命令是否成功。
 
 ## 第一次使用
 
